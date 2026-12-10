@@ -1,0 +1,2826 @@
+<!DOCTYPE html>
+<html lang="bn" class="">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RIFAT Nid Info Extractor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Hind Siliguri', sans-serif;
+      overflow-x: hidden;
+    }
+    .light-bg {
+      background-color: #f3f7f4;
+    }
+    .card-shadow {
+      box-shadow: 0 2px 12px rgba(16, 185, 129, 0.06);
+    }
+    .crop-canvas-wrap {
+      touch-action: none;
+      user-select: none;
+    }
+    .mid-dot {
+      display: inline-block;
+      font-size: 1.35em;
+      line-height: 0.8;
+      vertical-align: middle;
+      margin: 0 2px;
+      font-weight: 800;
+    }
+    #cropBox {
+      will-change: left, top, width, height;
+      transform: translateZ(0);
+    }
+  </style>
+</head>
+<body class="light-bg dark:bg-slate-950 min-h-screen py-4 sm:py-6 px-3 sm:px-6 text-slate-800 dark:text-slate-100 transition-colors duration-200">
+
+  <div class="w-full max-w-2xl mx-auto space-y-3.5 sm:space-y-4">
+    <!-- Top Green Notch -->
+    <div class="w-12 h-2 bg-emerald-600 rounded-full mx-auto -mt-2 mb-1"></div>
+
+    <!-- Top Responsive Utility Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
+        <span class="text-xs sm:text-sm font-bold tracking-wide text-emerald-700 dark:text-emerald-400 truncate">RIFAT Nid Info Extractor</span>
+        <span class="hidden md:inline-block text-[11px] px-2 py-0.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-medium">
+          Auto-Orient + Box Digit Engine + Uppercase EN + Gemini AI
+        </span>
+      </div>
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button onclick="toggleHistoryPanel()" type="button" class="text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 text-slate-700 dark:text-slate-200 transition">
+          হিস্ট্রি (<span id="historyCount">0</span>)
+        </button>
+        <button onclick="toggleDarkMode()" id="themeToggleBtn" type="button" class="text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition" title="Dark / Light Mode">
+          <span id="themeIcon">🌙</span>
+          <span id="themeLabel">Dark</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <div class="text-center px-1">
+      <h1 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">RIFAT Nid Info Extractor</h1>
+      <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+        ছবির ওপর ক্লিক করে স্মুথলি ক্রোপ করুন এবং বক্সের বাংলা সংখ্যা ও প্রোফাইল নির্ভুলভাবে বের করুন
+      </p>
+    </div>
+
+    <!-- API Key Status Bar -->
+    <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/60 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 card-shadow">
+      <div class="flex items-center gap-2 text-xs font-medium min-w-0" id="apiStatusText">
+        <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-amber-500 text-white text-[10px] shrink-0">!</span>
+        <span class="text-amber-700 dark:text-amber-400 truncate">API Key সেট করা নেই</span>
+      </div>
+      <button onclick="openApiModal()" id="apiActionBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition whitespace-nowrap shrink-0">
+        Add API Key
+      </button>
+    </div>
+
+    <!-- Local History Panel -->
+    <div id="historyPanel" class="hidden bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 card-shadow border border-slate-200 dark:border-slate-800 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">সাম্প্রতিক প্রসেস হিস্ট্রি (সর্বোচ্চ ৪০টি পরিবার)</h3>
+        <button onclick="clearHistory()" type="button" class="text-xs text-rose-600 dark:text-rose-400 hover:underline font-medium">হিস্ট্রি মুছুন</button>
+      </div>
+      <div id="historyList" class="space-y-2.5 max-h-80 overflow-y-auto text-xs"></div>
+    </div>
+
+    <!-- Upload & Lens + AI Controls Card -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-5 card-shadow border border-transparent dark:border-slate-800 space-y-3.5">
+      <label id="dropZone" for="fileInput" class="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-emerald-500 rounded-xl p-4 sm:p-5 flex flex-col items-center justify-center text-center cursor-pointer transition bg-slate-50/50 dark:bg-slate-800/40">
+        <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <p class="font-semibold text-slate-800 dark:text-slate-100 text-sm">Upload NID / Birth Image (Original Size)</p>
+        <p class="text-xs text-slate-400 mt-0.5">সিলেক্ট করার ক্রম অনুযায়ী সিরিয়াল (#1, #2...) থাকবে • ক্লিক করে ক্রোপ করুন</p>
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" onchange="handleFileSelect(event)" />
+      </label>
+
+      <!-- Compact Selected Thumbnails Strip -->
+      <div id="previewWrapper" class="hidden space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 px-1">
+          <span id="fileCountLabel" class="font-semibold">০টি ছবি • সিরিয়াল ক্রম সক্রিয়</span>
+          <div class="flex items-center gap-3">
+            <button onclick="rotateAllSelected()" type="button" class="text-emerald-700 dark:text-emerald-400 hover:underline font-medium">↻ ৯০° ঘোরান</button>
+            <button onclick="clearAllImages()" type="button" class="text-rose-600 dark:text-rose-400 hover:underline font-medium">সব মুছুন</button>
+          </div>
+        </div>
+        <div id="previewGrid" class="flex flex-wrap items-center gap-2 max-h-32 overflow-y-auto p-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80"></div>
+      </div>
+
+      <!-- Camera + Lens Pass + Deep Scan Controls -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <label for="cameraInput" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>ক্যামেরা</span>
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelect(event)" />
+        </label>
+
+        <button id="lensModeBtn" onclick="toggleLensMode()" type="button" class="w-full py-2.5 px-3 rounded-xl border border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium transition">
+          <span>🔍</span>
+          <span id="lensModeLabel">Lens পর্যবেক্ষণ: ON</span>
+        </button>
+
+        <button id="deepScanBtn" onclick="toggleDeepScan()" type="button" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 transition">
+          <span>🎯</span>
+          <span id="deepScanLabel">ডিপ স্ক্যান: OFF</span>
+        </button>
+      </div>
+
+      <!-- Main Extract Button -->
+      <button id="extractBtn" onclick="extractAllData()" type="button" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-100 disabled:dark:bg-slate-800 disabled:text-slate-500 text-white text-sm font-semibold transition" disabled>
+        ছবি আপলোড করুন অথবা ক্যামেরা ব্যবহার করুন
+      </button>
+    </div>
+
+    <!-- Combined Profile Count + Demographic Summary + Quick Profile Switcher Bar -->
+    <div id="profileSwitcherBar" class="hidden bg-white dark:bg-slate-900 rounded-2xl p-3 card-shadow border border-emerald-200 dark:border-emerald-900/60 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span id="profileCountBadge" class="text-xs font-bold text-emerald-800 dark:text-emerald-300">মোট ২টি প্রোফাইল</span>
+          <span id="demographicSummaryBadges" class="hidden inline-flex items-center gap-1.5 flex-wrap"></span>
+          <span id="historySourceBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>
+        </div>
+        <button onclick="copyAllProfilesIndividual()" type="button" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0">
+          সব সেকশন কপি
+        </button>
+      </div>
+      <div id="profileSwitcherTabs" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+    </div>
+
+    <!-- Dynamic Profiles Container -->
+    <div id="resultsContainer" class="grid grid-cols-1 gap-4"></div>
+
+    <!-- Footer -->
+    <footer class="pt-2 pb-1 text-center">
+      <div class="inline-flex items-center justify-center gap-2.5 px-4 py-2 rounded-full bg-white/85 dark:bg-slate-900/85 border border-slate-200/80 dark:border-slate-800 card-shadow text-xs text-slate-600 dark:text-slate-300">
+        <span class="font-medium tracking-wide">Copyright by Rifat</span>
+        <span class="text-slate-300 dark:text-slate-700">|</span>
+        <a
+          href="https://wa.me/8801568103527"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="WhatsApp Feedback"
+          title="WhatsApp Feedback"
+          class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white transition shadow-2xs"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5">
+            <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.453 3.484 1.328 5.016L2 22l5.141-1.344c1.469.797 3.125 1.219 4.891 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.109c-.25.703-1.438 1.344-1.984 1.422-.516.078-1.188.109-1.922-.125-.438-.141-1.016-.328-1.75-.641-3.078-1.328-5.094-4.453-5.25-4.656-.156-.203-1.25-1.656-1.25-3.156s.797-2.25 1.078-2.563c.281-.313.609-.391.813-.391.203 0 .406 0 .594.016.188.016.438-.063.688.516.25.594.859 2.094.938 2.25.078.156.125.344.031.547-.094.203-.141.328-.281.5-.141.172-.297.391-.422.516-.141.141-.281.297-.125.578.156.281.703 1.156 1.5 1.875 1.031.922 1.906 1.203 2.188 1.344.281.141.438.125.609-.063.172-.203.703-.813.891-1.094.188-.281.375-.234.625-.141.25.094 1.594.75 1.875.891.281.141.469.203.531.313.063.109.063.656-.188 1.359z" />
+          </svg>
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Interactive Image Crop Modal -->
+  <div id="cropModal" class="fixed inset-0 bg-slate-950/75 hidden items-center justify-center p-3 sm:p-5 z-50">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-4 sm:p-5 space-y-3.5 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] flex flex-col">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">ছবি ক্রোপ ও প্রিভিউ</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">ছবির ওপর ড্র্যাগ করুন • Enter = সেভ, Esc = বাতিল</p>
+        </div>
+        <button onclick="closeCropModal()" type="button" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-2xl leading-none px-1">×</button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button onclick="setCropAspect('free')" id="aspect-free" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold">Free</button>
+          <button onclick="setCropAspect(1.6)" id="aspect-1.6" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium">NID (1.6:1)</button>
+          <button onclick="setCropAspect(0.75)" id="aspect-0.75" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium">Birth Cert</button>
+        </div>
+        <button onclick="resetCropBox()" type="button" class="text-emerald-700 dark:text-emerald-400 hover:underline font-medium">রিসেট</button>
+      </div>
+
+      <div class="relative flex-1 min-h-[240px] max-h-[52vh] bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center crop-canvas-wrap">
+        <div id="cropStage" class="relative inline-block max-w-full max-h-full select-none">
+          <img id="cropSourceImg" src="" alt="Crop target" draggable="false" decoding="async" class="block max-w-full max-h-[50vh] w-auto h-auto object-contain select-none pointer-events-none" />
+          <div id="cropBox" class="absolute border-2 border-emerald-400 bg-emerald-400/15 shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] cursor-move">
+            <span class="absolute -top-6 left-0 bg-emerald-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded whitespace-nowrap">ক্রোপ এরিয়া</span>
+            <div data-handle="nw" class="crop-handle absolute -top-1.5 -left-1.5 w-3.5 h-3.5 bg-white border-2 border-emerald-600 rounded-full cursor-nwse-resize"></div>
+            <div data-handle="ne" class="crop-handle absolute -top-1.5 -right-1.5 w-3.5 h-3.5 bg-white border-2 border-emerald-600 rounded-full cursor-nesw-resize"></div>
+            <div data-handle="sw" class="crop-handle absolute -bottom-1.5 -left-1.5 w-3.5 h-3.5 bg-white border-2 border-emerald-600 rounded-full cursor-nesw-resize"></div>
+            <div data-handle="se" class="crop-handle absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-white border-2 border-emerald-600 rounded-full cursor-nwse-resize"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img id="cropLivePreviewImg" src="" alt="Live crop preview" decoding="async" class="h-12 w-auto max-w-[110px] object-contain rounded border border-slate-300 dark:border-slate-600 bg-white shrink-0" />
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-800 dark:text-slate-100">লাইভ ক্রপ প্রিভিউ</p>
+            <p id="cropPixelDims" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">0 × 0 px</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="closeCropModal()" type="button" class="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 rounded-xl">বাতিল</button>
+          <button onclick="applyCroppedImage()" type="button" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">ক্রোপ সেভ করুন</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit API Key Modal -->
+  <div id="apiModal" class="fixed inset-0 bg-slate-950/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Add Gemini API Key</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার Key শুধুমাত্র এই ব্রাউজারে সেভ থাকবে; কোনো সার্ভারে যায় না।</p>
+        </div>
+        <button onclick="closeApiModal()" type="button" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl leading-none px-1">×</button>
+      </div>
+
+      <div class="bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 rounded-xl p-3 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-bold text-emerald-900 dark:text-emerald-300">API Key যোগ করার নিয়ম:</span>
+          <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer" class="font-semibold text-emerald-700 dark:text-emerald-400 underline hover:text-emerald-800">
+            API Key লিংক (AI Studio) ↗
+          </a>
+        </div>
+        <ol class="list-decimal list-inside space-y-1 text-slate-700 dark:text-slate-300">
+          <li>উপরের <strong>API Key লিংক</strong>-এ ক্লিক করে Google অ্যাকাউন্ট দিয়ে লগ-ইন করুন।</li>
+          <li><strong>Create API key</strong> বাটনে ক্লিক করে নতুন একটি Key তৈরি ও কপি করুন।</li>
+          <li>নিচের ঘরে Key-টি পেস্ট করে <strong>সেভ করুন</strong> বাটনে চাপ দিন।</li>
+        </ol>
+      </div>
+
+      <div>
+        <label for="apiKeyInput" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Gemini API Key</label>
+        <input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl text-sm focus:outline-none focus:border-emerald-500" />
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button onclick="removeApiKey()" type="button" class="px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl">মুছুন</button>
+        <div class="flex gap-2">
+          <button onclick="closeApiModal()" type="button" class="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl">বাতিল</button>
+          <button onclick="saveApiKey()" type="button" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">সেভ করুন</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-emerald-600 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 text-center max-w-[90vw]">
+    কপি হয়েছে!
+  </div>
+
+  <script>
+    let selectedFiles = [];
+    let fileSerialCounter = 0;
+    let lensModeEnabled = true;
+    let deepScanEnabled = false;
+    let activeProfileIndex = 1;
+    let totalGeneratedProfiles = 0;
+    const profileCropStore = {};
+    let currentBatchJobs = [];
+    let currentBatchHistoryId = null;
+    let isFinalSummaryActive = false;
+
+    let croppingFileId = null;
+    let cropAspect = null;
+    let cropRect = { left: 0, top: 0, width: 100, height: 100 };
+    let cropDragState = null;
+    let cropRafId = null;
+    let livePreviewTimer = null;
+
+    const previewCanvas = document.createElement('canvas');
+    const previewCtx = previewCanvas.getContext('2d');
+    previewCtx.imageSmoothingEnabled = true;
+    previewCtx.imageSmoothingQuality = 'medium';
+
+    const HISTORY_KEY = 'rifat_nid_info_extractor_history_v1';
+    const HISTORY_MAX_ITEMS = 40;
+    const THEME_KEY = 'rifat_nid_info_extractor_theme_v1';
+    const API_KEY_STORAGE = 'rifat_nid_info_extractor_api_key';
+
+    const MODEL_CANDIDATES = [
+      'gemini-3.5-flash-lite',
+      'gemini-2.5-flash',
+      'gemini-flash-lite-latest'
+    ];
+
+    const PROFILE_FIELD_KEYS = [
+      'name_bn',
+      'name_en',
+      'father_bn',
+      'mother_bn',
+      'father_en',
+      'mother_en',
+      'dob',
+      'nid_number',
+      'birth_reg_number'
+    ];
+
+    const PARENT_FIELD_KEYS = ['father_bn', 'mother_bn', 'father_en', 'mother_en'];
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      updateApiStatus();
+      setupDragAndDrop();
+      setupCropInteractions();
+      setupKeyboardShortcuts();
+      renderHistory();
+    });
+
+    function setupKeyboardShortcuts() {
+      window.addEventListener('keydown', e => {
+        if (!croppingFileId) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeCropModal();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          applyCroppedImage();
+        }
+      });
+    }
+
+    function formatProfileTagHtml(idx) {
+      return `#${idx}<span class="mid-dot">•</span>`;
+    }
+
+    function formatProfileTagPlain(idx) {
+      return `#${idx}•`;
+    }
+
+    function formatTabName(rawName, maxLen = 10) {
+      const clean = String(rawName || '').trim();
+      if (!clean) return '';
+      if (clean.length <= maxLen) return clean;
+      return clean.slice(0, maxLen) + '..';
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
+      syncThemeButton();
+    }
+
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      syncThemeButton();
+    }
+
+    function syncThemeButton() {
+      const isDark = document.documentElement.classList.contains('dark');
+      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+      document.getElementById('themeLabel').textContent = isDark ? 'Light' : 'Dark';
+    }
+
+    function toggleLensMode() {
+      lensModeEnabled = !lensModeEnabled;
+      const btn = document.getElementById('lensModeBtn');
+      const label = document.getElementById('lensModeLabel');
+      if (lensModeEnabled) {
+        label.textContent = 'Lens পর্যবেক্ষণ: ON';
+        btn.className = 'w-full py-2.5 px-3 rounded-xl border border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium transition';
+        showToast('Lens পর্যবেক্ষণ চালু হয়েছে');
+      } else {
+        label.textContent = 'Lens পর্যবেক্ষণ: OFF';
+        btn.className = 'w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 transition';
+      }
+    }
+
+    function toggleDeepScan() {
+      deepScanEnabled = !deepScanEnabled;
+      const btn = document.getElementById('deepScanBtn');
+      const label = document.getElementById('deepScanLabel');
+      if (deepScanEnabled) {
+        label.textContent = 'ডিপ স্ক্যান: ON';
+        btn.className = 'w-full py-2.5 px-3 rounded-xl border border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium transition';
+        showToast('ডিপ স্ক্যান চালু হয়েছে');
+      } else {
+        label.textContent = 'ডিপ স্ক্যান: OFF';
+        btn.className = 'w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 transition';
+      }
+    }
+
+    function updateApiStatus() {
+      const key = localStorage.getItem(API_KEY_STORAGE);
+      const statusEl = document.getElementById('apiStatusText');
+      const actionBtn = document.getElementById('apiActionBtn');
+      if (key && key.trim().length > 10) {
+        statusEl.innerHTML = `
+          <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-emerald-600 text-white text-[10px] shrink-0">✓</span>
+          <span class="text-emerald-700 dark:text-emerald-400 truncate">API Key সেট করা আছে (প্রস্তুত)</span>
+        `;
+        actionBtn.textContent = 'পরিবর্তন';
+        actionBtn.className = 'text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition whitespace-nowrap shrink-0';
+      } else {
+        statusEl.innerHTML = `
+          <span class="inline-flex items-center justify-center w-4 h-4 rounded bg-amber-500 text-white text-[10px] shrink-0">!</span>
+          <span class="text-amber-700 dark:text-amber-400 truncate">API Key সেট করা নেই</span>
+        `;
+        actionBtn.textContent = 'Add API Key';
+        actionBtn.className = 'text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition whitespace-nowrap shrink-0';
+      }
+    }
+
+    function openApiModal() {
+      document.getElementById('apiKeyInput').value = localStorage.getItem(API_KEY_STORAGE) || '';
+      document.getElementById('apiModal').classList.remove('hidden');
+      document.getElementById('apiModal').classList.add('flex');
+    }
+
+    function closeApiModal() {
+      document.getElementById('apiModal').classList.add('hidden');
+      document.getElementById('apiModal').classList.remove('flex');
+    }
+
+    function saveApiKey() {
+      const key = document.getElementById('apiKeyInput').value.trim();
+      if (!key) {
+        showToast('অনুগ্রহ করে একটি API Key দিন');
+        return;
+      }
+      localStorage.setItem(API_KEY_STORAGE, key);
+      showToast('API Key সেভ হয়েছে');
+      updateApiStatus();
+      closeApiModal();
+    }
+
+    function removeApiKey() {
+      localStorage.removeItem(API_KEY_STORAGE);
+      document.getElementById('apiKeyInput').value = '';
+      updateApiStatus();
+      closeApiModal();
+      showToast('API Key মুছে ফেলা হয়েছে');
+    }
+
+    function setupDragAndDrop() {
+      const dropZone = document.getElementById('dropZone');
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(ev => {
+        dropZone.addEventListener(ev, e => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+      });
+      dropZone.addEventListener('dragover', () => dropZone.classList.add('border-emerald-500'));
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-emerald-500'));
+      dropZone.addEventListener('drop', e => {
+        dropZone.classList.remove('border-emerald-500');
+        if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files);
+      });
+    }
+
+    function handleFileSelect(event) {
+      if (event.target.files?.length) {
+        addFiles(event.target.files);
+        event.target.value = '';
+      }
+    }
+
+    async function createFastThumbnailUrl(dataUrl, maxDim = 240) {
+      try {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        if (typeof createImageBitmap === 'function') {
+          const bitmap = await createImageBitmap(blob);
+          const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+          const tw = Math.max(1, Math.round(bitmap.width * scale));
+          const th = Math.max(1, Math.round(bitmap.height * scale));
+          const c = document.createElement('canvas');
+          c.width = tw;
+          c.height = th;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(bitmap, 0, 0, tw, th);
+          bitmap.close();
+          return c.toDataURL('image/jpeg', 0.72);
+        }
+      } catch (_) {}
+      return dataUrl;
+    }
+
+    function reindexSelectedFiles() {
+      selectedFiles.forEach((f, idx) => {
+        f.serialNo = idx + 1;
+      });
+    }
+
+    function addFiles(fileList) {
+      const validFiles = Array.from(fileList).filter(file => file.type.startsWith('image/'));
+      if (!validFiles.length) return;
+
+      const batchStartSeq = fileSerialCounter + 1;
+      const queuedEntries = validFiles.map((file, idx) => ({
+        file,
+        seq: fileSerialCounter + idx + 1,
+        loadedObj: null
+      }));
+      fileSerialCounter += validFiles.length;
+
+      queuedEntries.forEach(entry => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          const dataUrl = e.target.result;
+          const img = new Image();
+          img.onload = async () => {
+            const thumbUrl = await createFastThumbnailUrl(dataUrl, 240);
+            entry.loadedObj = {
+              id: 'doc_' + entry.seq + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              seq: entry.seq,
+              serialNo: entry.seq,
+              name: entry.file.name,
+              mimeType: entry.file.type || 'image/jpeg',
+              base64: dataUrl.split(',')[1],
+              dataUrl,
+              thumbUrl,
+              width: img.naturalWidth,
+              height: img.naturalHeight,
+              sizeKB: Math.round(entry.file.size / 1024),
+              isCropped: false
+            };
+
+            if (queuedEntries.every(q => q.loadedObj !== null)) {
+              const newlyAdded = queuedEntries.map(q => q.loadedObj);
+              selectedFiles = selectedFiles.concat(newlyAdded);
+              reindexSelectedFiles();
+              renderPreviews();
+              showToast(`${newlyAdded.length}টি ছবি (#${batchStartSeq}–#${batchStartSeq + newlyAdded.length - 1}) সিরিয়াল অনুযায়ী যুক্ত হয়েছে`);
+            }
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(entry.file);
+      });
+    }
+
+    function rotateDataUrlByAngle(dataUrl, mimeType = 'image/jpeg', degrees = 90) {
+      const normDeg = ((Number(degrees) % 360) + 360) % 360;
+      return new Promise(resolve => {
+        if (!dataUrl || normDeg === 0) {
+          const img = new Image();
+          img.onload = () => {
+            resolve({
+              dataUrl,
+              mimeType,
+              base64: dataUrl.split(',')[1] || '',
+              width: img.naturalWidth,
+              height: img.naturalHeight,
+              rotated: false
+            });
+          };
+          img.onerror = () => resolve({ dataUrl, mimeType, base64: dataUrl.split(',')[1] || '', width: 0, height: 0, rotated: false });
+          img.src = dataUrl;
+          return;
+        }
+
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const rad = (normDeg * Math.PI) / 180;
+          if (normDeg % 180 !== 0) {
+            canvas.width = img.naturalHeight;
+            canvas.height = img.naturalWidth;
+          } else {
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+          }
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate(rad);
+          ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+          const outMime = mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
+          const outUrl = canvas.toDataURL(outMime, 1.0);
+          resolve({
+            dataUrl: outUrl,
+            mimeType: outMime,
+            base64: outUrl.split(',')[1],
+            width: canvas.width,
+            height: canvas.height,
+            rotated: true
+          });
+        };
+        img.onerror = () => resolve({ dataUrl, mimeType, base64: dataUrl.split(',')[1] || '', width: 0, height: 0, rotated: false });
+        img.src = dataUrl;
+      });
+    }
+
+    function rotateBase64Image(fileObj, degrees = 90) {
+      return rotateDataUrlByAngle(fileObj.dataUrl, fileObj.mimeType, degrees).then(async res => {
+        const thumbUrl = await createFastThumbnailUrl(res.dataUrl, 240);
+        return { ...res, thumbUrl };
+      });
+    }
+
+    async function rotateAllSelected() {
+      for (let i = 0; i < selectedFiles.length; i++) {
+        const rotated = await rotateBase64Image(selectedFiles[i], 90);
+        selectedFiles[i] = { ...selectedFiles[i], ...rotated };
+      }
+      renderPreviews();
+      showToast('সব ছবি ৯০° ঘোরানো হয়েছে');
+    }
+
+    function removeFile(id) {
+      selectedFiles = selectedFiles.filter(f => f.id !== id);
+      reindexSelectedFiles();
+      renderPreviews();
+    }
+
+    function clearAllImages() {
+      selectedFiles = [];
+      fileSerialCounter = 0;
+      currentBatchJobs = [];
+      currentBatchHistoryId = null;
+      isFinalSummaryActive = false;
+      renderPreviews();
+      document.getElementById('resultsContainer').innerHTML = '';
+      document.getElementById('profileSwitcherBar').classList.add('hidden');
+      const demoBadges = document.getElementById('demographicSummaryBadges');
+      if (demoBadges) {
+        demoBadges.innerHTML = '';
+        demoBadges.classList.add('hidden');
+      }
+      const srcBadge = document.getElementById('historySourceBadge');
+      if (srcBadge) {
+        srcBadge.textContent = '';
+        srcBadge.classList.add('hidden');
+      }
+    }
+
+    function renderPreviews() {
+      const wrapper = document.getElementById('previewWrapper');
+      const grid = document.getElementById('previewGrid');
+      const countLabel = document.getElementById('fileCountLabel');
+      const btn = document.getElementById('extractBtn');
+
+      if (!selectedFiles.length) {
+        wrapper.classList.add('hidden');
+        btn.disabled = true;
+        btn.textContent = 'ছবি আপলোড করুন অথবা ক্যামেরা ব্যবহার করুন';
+        return;
+      }
+
+      reindexSelectedFiles();
+      wrapper.classList.remove('hidden');
+      countLabel.textContent = `${selectedFiles.length}টি ছবি • সিরিয়াল (#1–#${selectedFiles.length}) • ক্লিক করে ক্রোপ করুন`;
+      grid.innerHTML = selectedFiles.map((file, idx) => {
+        const serialNum = idx + 1;
+        return `
+          <div class="relative w-20 h-16 sm:w-24 sm:h-20 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-200 dark:bg-slate-900 shrink-0 group">
+            <img onclick="openCropModal('${file.id}')" src="${file.thumbUrl || file.dataUrl}" alt="Serial ${serialNum}" decoding="async" title="সিরিয়াল #${serialNum} — ক্লিক করে ক্রোপ করুন" class="w-full h-full object-cover cursor-pointer group-hover:opacity-90 transition" />
+            <span onclick="openCropModal('${file.id}')" class="pointer-events-none absolute bottom-0.5 left-0.5 bg-slate-950/85 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">
+              #${serialNum}${file.isCropped ? ' ✂' : ''}
+            </span>
+            <button onclick="removeFile('${file.id}')" type="button" class="absolute top-0.5 right-0.5 bg-rose-600/90 hover:bg-rose-600 text-white w-4 h-4 rounded-full text-[10px] flex items-center justify-center leading-none" title="মুছুন">×</button>
+          </div>
+        `;
+      }).join('');
+
+      btn.disabled = false;
+      btn.textContent = `${selectedFiles.length}টি ছবি থেকে প্রোফাইল বের করুন`;
+    }
+
+    function openCropModal(fileId) {
+      const fileObj = selectedFiles.find(f => f.id === fileId);
+      if (!fileObj) return;
+      croppingFileId = fileId;
+      cropAspect = null;
+      setAspectButtonUI('free');
+
+      const modal = document.getElementById('cropModal');
+      const img = document.getElementById('cropSourceImg');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      img.onload = () => {
+        resetCropBox();
+      };
+      img.src = fileObj.dataUrl;
+      if (img.complete && img.naturalWidth) {
+        resetCropBox();
+      }
+    }
+
+    function closeCropModal() {
+      croppingFileId = null;
+      cropDragState = null;
+      if (cropRafId) {
+        cancelAnimationFrame(cropRafId);
+        cropRafId = null;
+      }
+      if (livePreviewTimer) {
+        clearTimeout(livePreviewTimer);
+        livePreviewTimer = null;
+      }
+      document.getElementById('cropModal').classList.add('hidden');
+      document.getElementById('cropModal').classList.remove('flex');
+    }
+
+    function setAspectButtonUI(key) {
+      ['free', '1.6', '0.75'].forEach(k => {
+        const el = document.getElementById(`aspect-${k}`);
+        if (!el) return;
+        if (k === key) {
+          el.className = 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold';
+        } else {
+          el.className = 'px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium';
+        }
+      });
+    }
+
+    function setCropAspect(ratioOrFree) {
+      if (ratioOrFree === 'free') {
+        cropAspect = null;
+        setAspectButtonUI('free');
+      } else {
+        cropAspect = Number(ratioOrFree);
+        setAspectButtonUI(String(ratioOrFree));
+        const img = document.getElementById('cropSourceImg');
+        const sw = img.clientWidth;
+        const sh = img.clientHeight;
+        if (sw && sh) {
+          let w = cropRect.width;
+          let h = w / cropAspect;
+          if (h > sh * 0.85) {
+            h = sh * 0.85;
+            w = h * cropAspect;
+          }
+          if (w > sw * 0.85) {
+            w = sw * 0.85;
+            h = w / cropAspect;
+          }
+          cropRect = {
+            left: Math.max(0, (sw - w) / 2),
+            top: Math.max(0, (sh - h) / 2),
+            width: Math.max(24, w),
+            height: Math.max(24, h)
+          };
+          scheduleCropRender();
+        }
+      }
+    }
+
+    function resetCropBox() {
+      const img = document.getElementById('cropSourceImg');
+      const sw = img.clientWidth || 300;
+      const sh = img.clientHeight || 200;
+      const w = sw * 0.8;
+      const h = sh * 0.8;
+      cropRect = {
+        left: (sw - w) / 2,
+        top: (sh - h) / 2,
+        width: w,
+        height: h
+      };
+      scheduleCropRender();
+    }
+
+    function applyCropBoxStyles() {
+      const box = document.getElementById('cropBox');
+      box.style.left = `${cropRect.left}px`;
+      box.style.top = `${cropRect.top}px`;
+      box.style.width = `${cropRect.width}px`;
+      box.style.height = `${cropRect.height}px`;
+    }
+
+    function scheduleCropRender() {
+      if (!cropRafId) {
+        cropRafId = requestAnimationFrame(() => {
+          cropRafId = null;
+          applyCropBoxStyles();
+          updateDimensionsLabel();
+        });
+      }
+      if (livePreviewTimer) clearTimeout(livePreviewTimer);
+      livePreviewTimer = setTimeout(() => {
+        updateLiveCropPreview();
+      }, 45);
+    }
+
+    function updateDimensionsLabel() {
+      const fileObj = selectedFiles.find(f => f.id === croppingFileId);
+      const img = document.getElementById('cropSourceImg');
+      const dimsLabel = document.getElementById('cropPixelDims');
+      if (!fileObj || !img.clientWidth || !img.clientHeight || !dimsLabel) return;
+      const scaleX = fileObj.width / img.clientWidth;
+      const scaleY = fileObj.height / img.clientHeight;
+      const sw = Math.max(1, Math.round(cropRect.width * scaleX));
+      const sh = Math.max(1, Math.round(cropRect.height * scaleY));
+      dimsLabel.textContent = `${sw} × ${sh} px`;
+    }
+
+    function updateLiveCropPreview() {
+      const fileObj = selectedFiles.find(f => f.id === croppingFileId);
+      const img = document.getElementById('cropSourceImg');
+      const previewImg = document.getElementById('cropLivePreviewImg');
+      if (!fileObj || !img.clientWidth || !img.clientHeight || !img.naturalWidth) return;
+
+      const scaleX = fileObj.width / img.clientWidth;
+      const scaleY = fileObj.height / img.clientHeight;
+
+      const sx = Math.max(0, Math.round(cropRect.left * scaleX));
+      const sy = Math.max(0, Math.round(cropRect.top * scaleY));
+      const sw = Math.max(1, Math.min(fileObj.width - sx, Math.round(cropRect.width * scaleX)));
+      const sh = Math.max(1, Math.min(fileObj.height - sy, Math.round(cropRect.height * scaleY)));
+
+      const maxThumbW = 240;
+      const thumbScale = Math.min(1, maxThumbW / Math.max(sw, sh));
+      const tw = Math.max(1, Math.round(sw * thumbScale));
+      const th = Math.max(1, Math.round(sh * thumbScale));
+
+      previewCanvas.width = tw;
+      previewCanvas.height = th;
+      previewCtx.clearRect(0, 0, tw, th);
+      previewCtx.drawImage(img, sx, sy, sw, sh, 0, 0, tw, th);
+      previewImg.src = previewCanvas.toDataURL('image/jpeg', 0.8);
+    }
+
+    function setupCropInteractions() {
+      const box = document.getElementById('cropBox');
+
+      const onStart = e => {
+        if (!croppingFileId) return;
+        e.preventDefault();
+        const pt = e.touches ? e.touches[0] : e;
+        const handle = e.target.getAttribute('data-handle');
+        cropDragState = {
+          mode: handle ? `resize-${handle}` : 'move',
+          startX: pt.clientX,
+          startY: pt.clientY,
+          initialRect: { ...cropRect }
+        };
+      };
+
+      const onMove = e => {
+        if (!cropDragState || !croppingFileId) return;
+        const pt = e.touches ? e.touches[0] : e;
+        const img = document.getElementById('cropSourceImg');
+        const maxW = img.clientWidth || 300;
+        const maxH = img.clientHeight || 200;
+        const dx = pt.clientX - cropDragState.startX;
+        const dy = pt.clientY - cropDragState.startY;
+        const init = cropDragState.initialRect;
+        const minSize = 24;
+
+        if (cropDragState.mode === 'move') {
+          let nextLeft = Math.max(0, Math.min(maxW - init.width, init.left + dx));
+          let nextTop = Math.max(0, Math.min(maxH - init.height, init.top + dy));
+          cropRect = { ...init, left: nextLeft, top: nextTop };
+        } else {
+          const handle = cropDragState.mode.replace('resize-', '');
+          let left = init.left;
+          let top = init.top;
+          let right = init.left + init.width;
+          let bottom = init.top + init.height;
+
+          if (handle.includes('e')) right = Math.max(left + minSize, Math.min(maxW, right + dx));
+          if (handle.includes('w')) left = Math.max(0, Math.min(right - minSize, left + dx));
+          if (handle.includes('s')) bottom = Math.max(top + minSize, Math.min(maxH, bottom + dy));
+          if (handle.includes('n')) top = Math.max(0, Math.min(bottom - minSize, top + dy));
+
+          let w = right - left;
+          let h = bottom - top;
+
+          if (cropAspect) {
+            h = w / cropAspect;
+            if (handle.includes('n')) {
+              top = bottom - h;
+              if (top < 0) {
+                top = 0;
+                h = bottom;
+                w = h * cropAspect;
+              }
+            } else {
+              if (top + h > maxH) {
+                h = maxH - top;
+                w = h * cropAspect;
+              }
+            }
+          }
+
+          cropRect = { left, top, width: Math.max(minSize, w), height: Math.max(minSize, h) };
+        }
+
+        scheduleCropRender();
+      };
+
+      const onEnd = () => {
+        if (cropDragState) {
+          cropDragState = null;
+          updateLiveCropPreview();
+        }
+      };
+
+      box.addEventListener('mousedown', onStart);
+      box.addEventListener('touchstart', onStart, { passive: false });
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('touchmove', onMove, { passive: false });
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchend', onEnd);
+    }
+
+    function applyCroppedImage() {
+      const idx = selectedFiles.findIndex(f => f.id === croppingFileId);
+      if (idx === -1) return;
+      const fileObj = selectedFiles[idx];
+      const serialNum = idx + 1;
+      const img = document.getElementById('cropSourceImg');
+
+      const scaleX = fileObj.width / img.clientWidth;
+      const scaleY = fileObj.height / img.clientHeight;
+      const sx = Math.max(0, Math.round(cropRect.left * scaleX));
+      const sy = Math.max(0, Math.round(cropRect.top * scaleY));
+      const sw = Math.max(1, Math.min(fileObj.width - sx, Math.round(cropRect.width * scaleX)));
+      const sh = Math.max(1, Math.min(fileObj.height - sy, Math.round(cropRect.height * scaleY)));
+
+      const src = new Image();
+      src.onload = async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = sw;
+        canvas.height = sh;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
+
+        const outMime = fileObj.mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
+        const outUrl = canvas.toDataURL(outMime, 1.0);
+        const thumbUrl = await createFastThumbnailUrl(outUrl, 240);
+        selectedFiles[idx] = {
+          ...fileObj,
+          mimeType: outMime,
+          dataUrl: outUrl,
+          thumbUrl,
+          base64: outUrl.split(',')[1],
+          width: sw,
+          height: sh,
+          isCropped: true
+        };
+
+        renderPreviews();
+        closeCropModal();
+        showToast(`ছবি #${serialNum} ক্রোপ করা হয়েছে (${sw}×${sh})`);
+      };
+      src.src = fileObj.dataUrl;
+    }
+
+    function isTightFieldBox(box) {
+      if (!Array.isArray(box) || box.length !== 4) return false;
+      const [ymin, xmin, ymax, xmax] = box.map(Number);
+      if ([ymin, xmin, ymax, xmax].some(n => Number.isNaN(n))) return false;
+      if (ymax <= ymin || xmax <= xmin) return false;
+      if (ymin < 0 || xmin < 0 || ymax > 1000 || xmax > 1000) return false;
+      const boxW = xmax - xmin;
+      const boxH = ymax - ymin;
+      if (boxW < 30 || boxH < 10) return false;
+      if (boxH > 320 && boxW > 750) return false;
+      return true;
+    }
+
+    function transformBoxForClockwiseRotation(box, deg) {
+      if (!isTightFieldBox(box)) return null;
+      const normDeg = ((Number(deg) % 360) + 360) % 360;
+      if (normDeg === 0) return box.map(Number);
+      const [ymin, xmin, ymax, xmax] = box.map(Number);
+      if (normDeg === 90) {
+        return [xmin, 1000 - ymax, xmax, 1000 - ymin];
+      }
+      if (normDeg === 180) {
+        return [1000 - ymax, 1000 - xmax, 1000 - ymin, 1000 - xmin];
+      }
+      if (normDeg === 270) {
+        return [1000 - xmax, ymin, 1000 - xmin, ymax];
+      }
+      return box.map(Number);
+    }
+
+    async function detectTightFieldBoxWithGemini(imgBase64, imgMime, fieldKind, targetText, apiKey) {
+      const desc = fieldKind === 'dob'
+        ? `the Date of Birth text/digits strip${targetText ? ` ("${targetText}")` : ''}`
+        : `the NID Number or Birth Registration Number digits/boxes strip${targetText ? ` ("${targetText}")` : ''}`;
+
+      const prompt = `Locate ONLY ${desc} in this upright document image.
+Return a TIGHT bounding box [ymin, xmin, ymax, xmax] in normalized coordinates (0 to 1000) wrapping ONLY the number/date digits (not the whole card or page).
+Return ONLY valid JSON:
+{
+  "box": [0, 0, 0, 0]
+}`;
+      try {
+        const { data } = await callGeminiWithFallback(
+          apiKey,
+          {
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: imgMime, data: imgBase64 } }
+              ]
+            }],
+            generationConfig: {
+              response_mime_type: 'application/json',
+              temperature: 0.0
+            }
+          }
+        );
+        const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const parsed = JSON.parse(raw);
+        if (isTightFieldBox(parsed.box)) {
+          return parsed.box.map(Number);
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function createNarrowStripFallback(dataUrl, kind = 'id') {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          const w = img.naturalWidth;
+          const h = img.naturalHeight;
+          if (!w || !h) {
+            resolve('');
+            return;
+          }
+          const sy = kind === 'dob'
+            ? Math.max(0, Math.round(h * 0.42))
+            : Math.max(0, Math.round(h * 0.25));
+          const sh = Math.max(18, Math.min(h - sy, Math.round(h * 0.14)));
+          const sx = Math.max(0, Math.round(w * 0.12));
+          const sw = Math.max(40, Math.min(w - sx, Math.round(w * 0.76)));
+
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.min(sw, 720);
+          const scale = canvas.width / sw;
+          canvas.height = Math.max(16, Math.round(sh * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.9));
+        };
+        img.onerror = () => resolve('');
+        img.src = dataUrl;
+      });
+    }
+
+    function cropRegionFromDataUrl(dataUrl, box, enhanceBoxDigits = false, fallbackKind = 'id') {
+      return new Promise(resolve => {
+        if (!dataUrl) {
+          resolve('');
+          return;
+        }
+        if (!isTightFieldBox(box)) {
+          createNarrowStripFallback(dataUrl, fallbackKind).then(resolve);
+          return;
+        }
+        const [ymin, xmin, ymax, xmax] = box.map(Number);
+        const img = new Image();
+        img.onload = () => {
+          const w = img.naturalWidth;
+          const h = img.naturalHeight;
+          const padX = Math.max(6, Math.round(((xmax - xmin) / 1000) * w * 0.06));
+          const padY = Math.max(4, Math.round(((ymax - ymin) / 1000) * h * 0.14));
+
+          const sx = Math.max(0, Math.floor((xmin / 1000) * w) - padX);
+          const sy = Math.max(0, Math.floor((ymin / 1000) * h) - padY);
+          const ex = Math.min(w, Math.ceil((xmax / 1000) * w) + padX);
+          const ey = Math.min(h, Math.ceil((ymax / 1000) * h) + padY);
+          const sw = ex - sx;
+          const sh = ey - sy;
+
+          if (sw <= 4 || sh <= 4) {
+            createNarrowStripFallback(dataUrl, fallbackKind).then(resolve);
+            return;
+          }
+
+          const scale = enhanceBoxDigits ? Math.min(3, Math.max(1.5, 900 / Math.max(sw, 1))) : 1;
+          const outW = Math.max(1, Math.round(sw * scale));
+          const outH = Math.max(1, Math.round(sh * scale));
+
+          const canvas = document.createElement('canvas');
+          canvas.width = outW;
+          canvas.height = outH;
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+
+          if (enhanceBoxDigits) {
+            ctx.filter = 'grayscale(100%) contrast(165%) brightness(105%)';
+          }
+
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+          resolve(canvas.toDataURL('image/jpeg', 0.94));
+        };
+        img.onerror = () => createNarrowStripFallback(dataUrl, fallbackKind).then(resolve);
+        img.src = dataUrl;
+      });
+    }
+
+    async function readBoxDigitsWithGemini(cropDataUrl, fieldPurpose, apiKey) {
+      if (!cropDataUrl || !cropDataUrl.includes(',')) return '';
+      const base64 = cropDataUrl.split(',')[1];
+
+      const instruction = fieldPurpose === 'dob'
+        ? `Look closely at EVERY box/digit in this Date of Birth strip. Convert every Bangla digit (০,১,২,৩,৪,৫,৬,৭,৮,৯) to English digit (0,1,2,3,4,5,6,7,8,9). Pay special attention to distinguishing ১ (1), ৭ (7), ৯ (9), and ৫ (5), ৬ (6), ৮ (8). Format strictly as DD/MM/YYYY.`
+        : `Look closely at EVERY SINGLE BOX / CELL from left to right in this Bangla grid/box number strip. Read each box one by one and convert every Bangla digit (০,১,২,৩,৪,৫,৬,৭,৮,৯) into its exact English digit (0,1,2,3,4,5,6,7,8,9). Be extra careful distinguishing ১ (1), ৭ (7), ৯ (9) and ৫ (5), ৬ (6), ৮ (8) even when photocopied or touching box borders. Count the total digits carefully (typically 17 digits for Birth Registration or 10/13/17 digits for NID).`;
+
+      const prompt = `${instruction}
+Return ONLY valid JSON:
+{
+  "digits_only": "",
+  "formatted_value": ""
+}`;
+
+      try {
+        const { data } = await callGeminiWithFallback(
+          apiKey,
+          {
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: 'image/jpeg', data: base64 } }
+              ]
+            }],
+            generationConfig: {
+              response_mime_type: 'application/json',
+              temperature: 0.0
+            }
+          }
+        );
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const parsed = JSON.parse(rawText);
+        return (parsed.formatted_value || parsed.digits_only || '').trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+    async function rescanBoxField(profileIdx, key, purpose, btnEl) {
+      const apiKey = localStorage.getItem(API_KEY_STORAGE);
+      if (!apiKey) {
+        openApiModal();
+        showToast('আগে API Key যোগ করুন');
+        return;
+      }
+
+      const store = profileCropStore[profileIdx] || {};
+      const cropUrl = purpose === 'dob'
+        ? (store.dobCropUrl || '')
+        : (store.idCropUrl || '');
+
+      if (!cropUrl) {
+        showToast('স্ক্যান করার মতো প্রিভিউ ছবি পাওয়া যায়নি');
+        return;
+      }
+
+      const inputId = `p_${profileIdx}_${key}`;
+      const inputEl = document.getElementById(inputId);
+      if (!inputEl) return;
+
+      const origHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '⏳';
+      }
+      showToast(`${formatProfileTagPlain(profileIdx)} বক্স ডিজিট আবার স্ক্যান হচ্ছে...`);
+
+      try {
+        const rawResult = await readBoxDigitsWithGemini(cropUrl, purpose, apiKey);
+        if (!rawResult) {
+          showToast('নতুন করে কোনো ডিজিট পড়া যায়নি');
+          return;
+        }
+
+        if (purpose === 'dob') {
+          const formattedDob = normalizeDob(rawResult);
+          if (formattedDob) {
+            inputEl.value = formattedDob;
+            refreshSummaryFromRenderedCards();
+            showToast(`${formatProfileTagPlain(profileIdx)} জন্ম তারিখ আপডেট হয়েছে: ${formattedDob}`);
+          }
+        } else if (purpose === 'birth_reg') {
+          const digits = normalizeBirthRegNumber(rawResult);
+          if (digits) {
+            inputEl.value = digits;
+            syncIdValidation(inputId);
+            showToast(`${formatProfileTagPlain(profileIdx)} জন্ম নিবন্ধন নম্বর আপডেট হয়েছে (${digits.length} ডিজিট)`);
+          }
+        } else if (purpose === 'nid') {
+          const dobVal = document.getElementById(`p_${profileIdx}_dob`)?.value || '';
+          const digits = normalizeNidNumber(rawResult, dobVal);
+          if (digits) {
+            inputEl.value = digits;
+            syncIdValidation(inputId);
+            showToast(`${formatProfileTagPlain(profileIdx)} NID নম্বর আপডেট হয়েছে (${digits.length} ডিজিট)`);
+          }
+        }
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = origHtml;
+        }
+      }
+    }
+
+    async function callGeminiWithFallback(apiKey, payload, onModelSwitch) {
+      let lastError = null;
+      for (const modelName of MODEL_CANDIDATES) {
+        try {
+          if (onModelSwitch && modelName !== MODEL_CANDIDATES[0]) {
+            onModelSwitch(modelName);
+          }
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            const msg = data.error?.message || 'API অনুরোধ ব্যর্থ হয়েছে';
+            lastError = new Error(msg);
+            continue;
+          }
+          return { data, modelUsed: modelName };
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError || new Error('কোনো Gemini মডেল সাড়া দেয়নি');
+    }
+
+    function banglaDigitsToEnglish(str) {
+      if (!str) return '';
+      const map = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+      return String(str).replace(/[০-৯]/g, d => map[d]);
+    }
+
+    function preserveDocumentBangla(str, isSynthesizedFromEnglish = false) {
+      if (!str) return '';
+      let out = String(str)
+        .normalize('NFKC')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (isSynthesizedFromEnglish) {
+        out = out.replace(/:/g, 'ঃ');
+        out = out.replace(/^(মোসা|মোছা|মো|মৃত)(?=\s|[ঃ]|$)/u, m => m + 'ঃ');
+        out = out.replace(/ঃ+/g, 'ঃ');
+      }
+      return out;
+    }
+
+    function formatUppercaseEnglish(str, isSynthesizedFromBangla = false) {
+      if (!str) return '';
+      let out = String(str)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[Ææ]/g, 'AE')
+        .replace(/[Øø]/g, 'O')
+        .replace(/[ß]/g, 'SS')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase();
+
+      if (isSynthesizedFromBangla) {
+        out = out.replace(/:/g, '');
+      }
+      return out.replace(/\s+/g, ' ').trim();
+    }
+
+    function extractBirthYear(dobStr) {
+      const eng = banglaDigitsToEnglish(dobStr || '');
+      const m = eng.match(/\b(19\d{2}|20\d{2})\b/);
+      return m ? m[1] : '';
+    }
+
+    function normalizeNidNumber(rawNid, dobStr) {
+      const cleaned = banglaDigitsToEnglish(rawNid || '').replace(/[^0-9]/g, '').trim();
+      if (!cleaned) return '';
+
+      const birthYear = extractBirthYear(dobStr);
+
+      if (cleaned.length === 10 || cleaned.length === 17) {
+        return cleaned;
+      }
+
+      if (cleaned.length === 13) {
+        if (birthYear && !cleaned.startsWith(birthYear)) {
+          return birthYear + cleaned;
+        }
+        return cleaned;
+      }
+
+      return cleaned;
+    }
+
+    function normalizeBirthRegNumber(rawReg) {
+      return banglaDigitsToEnglish(rawReg || '').replace(/[^0-9]/g, '').trim();
+    }
+
+    function normalizeDob(rawDob) {
+      if (!rawDob) return '';
+      let out = banglaDigitsToEnglish(String(rawDob)).trim();
+
+      const monthMap = [
+        { pattern: /(?:january|jan|জানুয়ারি|জানুয়ারি)/gi, num: '01' },
+        { pattern: /(?:february|feb|ফেব্রুয়ারি|ফেব্রুয়ারি)/gi, num: '02' },
+        { pattern: /(?:march|mar|মার্চ)/gi, num: '03' },
+        { pattern: /(?:april|apr|এপ্রিল)/gi, num: '04' },
+        { pattern: /(?:may|মে)/gi, num: '05' },
+        { pattern: /(?:june|jun|জুন)/gi, num: '06' },
+        { pattern: /(?:july|jul|জুলাই)/gi, num: '07' },
+        { pattern: /(?:august|aug|আগস্ট)/gi, num: '08' },
+        { pattern: /(?:september|sept|sep|সেপ্টেম্বর)/gi, num: '09' },
+        { pattern: /(?:october|oct|অক্টোবর)/gi, num: '10' },
+        { pattern: /(?:november|nov|নভেম্বর)/gi, num: '11' },
+        { pattern: /(?:december|dec|ডিসেম্বর)/gi, num: '12' }
+      ];
+
+      monthMap.forEach(item => {
+        out = out.replace(item.pattern, `/${item.num}/`);
+      });
+
+      const parts = out.match(/\d+/g);
+      if (parts && parts.length >= 3) {
+        let day, month, year;
+        if (parts[0].length === 4) {
+          year = parts[0];
+          month = String(parseInt(parts[1], 10)).padStart(2, '0');
+          day = String(parseInt(parts[2], 10)).padStart(2, '0');
+        } else {
+          day = String(parseInt(parts[0], 10)).padStart(2, '0');
+          month = String(parseInt(parts[1], 10)).padStart(2, '0');
+          year = parts[2].length === 2 ? (Number(parts[2]) > 35 ? '19' + parts[2] : '20' + parts[2]) : parts[2];
+        }
+        return `${day}/${month}/${year}`;
+      }
+
+      return out.replace(/[-.\s]+/g, '/').replace(/\/+/g, '/').replace(/^\/|\/$/g, '').trim();
+    }
+
+    function isValid10Or17Digits(val) {
+      const eng = banglaDigitsToEnglish(val || '');
+      const digitsOnly = eng.replace(/[^0-9]/g, '');
+      return digitsOnly.length === 10 || digitsOnly.length === 17;
+    }
+
+    function getDigitCount(val) {
+      const eng = banglaDigitsToEnglish(val || '');
+      return eng.replace(/[^0-9]/g, '').length;
+    }
+
+    function syncIdValidation(inputId) {
+      const inputEl = document.getElementById(inputId);
+      const boxEl = document.getElementById(`box_${inputId}`);
+      const badgeEl = document.getElementById(`badge_${inputId}`);
+      const msgEl = document.getElementById(`msg_${inputId}`);
+      if (!inputEl || !boxEl) return;
+
+      const val = inputEl.value.trim();
+      const valid = isValid10Or17Digits(val);
+      const count = getDigitCount(val);
+
+      if (!valid) {
+        boxEl.className = 'bg-rose-50/90 dark:bg-rose-950/50 rounded-xl p-2.5 border-2 border-rose-500 dark:border-rose-500 flex items-start justify-between gap-2 transition';
+        if (badgeEl) {
+          badgeEl.classList.remove('hidden');
+          badgeEl.classList.add('inline-flex');
+        }
+        if (msgEl) {
+          msgEl.classList.remove('hidden');
+          msgEl.textContent = `⚠️ ১০ বা ১৭ ডিজিট নম্বর নেই (বর্তমানে ${count} ডিজিট)`;
+        }
+      } else {
+        boxEl.className = 'bg-slate-50 dark:bg-slate-800/70 rounded-xl p-2.5 border border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2 transition';
+        if (badgeEl) {
+          badgeEl.classList.add('hidden');
+          badgeEl.classList.remove('inline-flex');
+        }
+        if (msgEl) {
+          msgEl.classList.add('hidden');
+          msgEl.textContent = '';
+        }
+      }
+    }
+
+    function toggleParentNamesVisibility(profileIdx, isChecked) {
+      PARENT_FIELD_KEYS.forEach(key => {
+        const box = document.getElementById(`box_p_${profileIdx}_${key}`);
+        if (box) {
+          if (isChecked) {
+            box.classList.remove('hidden');
+          } else {
+            box.classList.add('hidden');
+          }
+        }
+      });
+      showToast(`${formatProfileTagPlain(profileIdx)} বাবা-মায়ের নাম ${isChecked ? 'দেখানো হচ্ছে' : 'হাইড করা হয়েছে'}`);
+    }
+
+    function toggleProfileEditMode(profileIdx, isEditable) {
+      const card = document.getElementById(`profile-card-${profileIdx}`);
+      if (!card) return;
+
+      const inputs = card.querySelectorAll('input[type="text"]');
+      inputs.forEach(inp => {
+        if (isEditable) {
+          inp.removeAttribute('readonly');
+          inp.classList.remove('cursor-default', 'opacity-90');
+          inp.classList.add('bg-white', 'dark:bg-slate-900', 'ring-1', 'ring-emerald-400/60', 'px-2', 'py-1', 'rounded-md');
+        } else {
+          inp.setAttribute('readonly', 'readonly');
+          inp.classList.add('cursor-default', 'opacity-90');
+          inp.classList.remove('bg-white', 'dark:bg-slate-900', 'ring-1', 'ring-emerald-400/60', 'px-2', 'py-1', 'rounded-md');
+        }
+      });
+
+      showToast(`${formatProfileTagPlain(profileIdx)} ইডিট মোড ${isEditable ? 'চালু (সব বক্সে লেখা যাবে)' : 'বন্ধ (লকড)'}`);
+    }
+
+    function inferFemaleFromProfile(p, nameBn, nameEn, fatherBn, motherBn) {
+      const gRaw = String(p.gender || p.sex || '').trim().toUpperCase();
+      if (gRaw === 'F' || gRaw === 'FEMALE' || gRaw.includes('নারী') || gRaw.includes('মহিলা')) {
+        return true;
+      }
+      if (gRaw === 'M' || gRaw === 'MALE' || gRaw.includes('পুরুষ')) {
+        return false;
+      }
+      const bnCombined = `${nameBn || ''} ${nameEn || ''}`;
+      if (/(?:মোসাঃ|মোসা:|মোছাঃ|মোছা:|মোসাম্মৎ|মুসাম্মৎ|\bMST\b|\bMS\b)/i.test(bnCombined)) {
+        return true;
+      }
+      if (/(?:^|\s)(?:মোঃ|মো:|মোহাম্মদ|মুহাম্মদ|\bMD\b)/i.test(bnCombined)) {
+        return false;
+      }
+      if (fatherBn && motherBn && nameBn && nameBn === motherBn) {
+        return true;
+      }
+      return false;
+    }
+
+    function classifyProfileGender(p) {
+      const gRaw = String(p.gender || p.sex || '').trim().toUpperCase();
+      if (gRaw === 'F' || gRaw === 'FEMALE' || gRaw.includes('নারী') || gRaw.includes('মহিলা') || gRaw.includes('GIRL') || gRaw.includes('WOMAN') || gRaw.includes('মেয়ে') || gRaw.includes('মেয়ে') || gRaw.includes('কন্যা')) {
+        return 'FEMALE';
+      }
+      if (gRaw === 'M' || gRaw === 'MALE' || gRaw.includes('পুরুষ') || gRaw.includes('BOY') || gRaw.includes('MAN') || gRaw.includes('ছেলে') || gRaw.includes('পুত্র')) {
+        return 'MALE';
+      }
+
+      const nameBn = String(p.name_bn || '').trim();
+      const nameEn = String(p.name_en || '').trim();
+      const fatherBn = String(p.father_bn || '').trim();
+      const motherBn = String(p.mother_bn || '').trim();
+      const combined = `${nameBn} ${nameEn}`;
+
+      if (/(?:^|\s)(?:মোসাঃ|মোসা:|মোছাঃ|মোছা:|মোসা\.|মোছা\.|মোসাম্মৎ|মুসাম্মৎ|শ্রীমতী|বেগম|আক্তার|আখতার|খাতুন|জাহান|সুলতানা|পারভীন|পারভিন|নাহার|ইয়াসমিন|ইয়াসমিন|রোকসানা|ফাতেমা|আয়েশা|আয়েশা|মরিয়ম|মরিয়ম|রেহানা|হালিমা|সালমা|নাজমা|শারমিন|তাসলিমা|শাহানা|মনোয়ারা|মনোয়ারা|আনোয়ারা|আনোয়ারা|জোসনা|জোৎস্না|হাসিনা|খালেদা|শেফালী|শিউলী|রুবিনা|সাবিনা|সুমাইয়া|সুমাইয়া|তানজিলা|তানিয়া|তানিয়া|ফারিয়া|ফারিয়া|নুসরাত|জান্নাত|জান্নাতুল|সাদিয়া|সাদিয়া|মারিয়া|মারিয়া|মেহজাবিন|ইশরাত|মিম|জুঁই|বৃষ্টি|নদী|আশা|লতা|মালা|রানী|রাণী|দেবী|কন্যা|মেয়ে|মেয়ে|\bMST\b|\bMS\b|\bMRS\b|\bMISS\b|\bBEGUM\b|\bAKTER\b|\bAKHTAR\b|\bKHATUN\b|\bJAHAN\b|\bSULTANA\b|\bPARVIN\b|\bPARVEEN\b|\bNAHAR\b|\bYASMIN\b|\bFATEMA\b|\bAYESHA\b|\bTASLIMA\b|\bSHARMIN\b|\bNUSRAT\b|\bJANNAT\b|\bJANNATUL\b|\bSADIA\b|\bTANIA\b|\bSUMI\b|\bRINA\b|\bBINA\b|\bMINA\b|\bRANI\b|\bDEBI\b|\bDEVI\b|\bDAUGHTER\b|\bGIRL\b)(?:$|\s|\.)/i.test(combined)) {
+        return 'FEMALE';
+      }
+
+      if (/(?:^|\s)(?:মোঃ|মো:|মো\.|মোহাম্মদ|মুহাম্মদ|শ্রী|আলহাজ্ব|হাফেজ|মাওলানা|আব্দুল|আবদুল|আবুল|আবু|শেখ|সৈয়দ|সৈয়দ|কাজী|গাজী|মিয়া|মিয়া|উদ্দিন|উদ্দীন|আহমেদ|আহমদ|হোসেন|হোসাইন|হাসান|ইসলাম|রহমান|করিম|রহিম|আলী|আলি|আলম|হক|মাহমুদ|মামুন|রানা|রাসেল|সোহেল|জুয়েল|জুয়েল|সুমন|রবিউল|সাইফুল|শফিকুল|রফিকুল|তৌহিদুল|জাহিদুল|নজরুল|আমিনুল|কামরুল|খাইরুল|সিরাজুল|মইনুল|মনিরুল|আশরাফুল|তারিকুল|শাহিন|শাহীন|বাবু|রাজু|সাজু|লিটন|মিলন|রিপন|শিপন|স্বপন|তপন|দাস|চন্দ্র|কুমার|বর্মন|পাল|ঘোষ|সেন|রায়|রায়|পুত্র|ছেলে|\bMD\b|\bMOHAMMAD\b|\bMUHAMMAD\b|\bMR\b|\bABDUL\b|\bABUL\b|\bABU\b|\bSHEIKH\b|\bSYED\b|\bKAZI\b|\bGAZI\b|\bMIA\b|\bMIAH\b|\bUDDIN\b|\bAHMED\b|\bAHMAD\b|\bHOSSAIN\b|\bHASAN\b|\bISLAM\b|\bRAHMAN\b|\bKARIM\b|\bRAHIM\b|\bALI\b|\bALAM\b|\bHAQUE\b|\bMAHMUD\b|\bDAS\b|\bCHANDRA\b|\bKUMAR\b|\bROY\b|\bSON\b|\bBOY\b)(?:$|\s|\.)/i.test(combined)) {
+        return 'MALE';
+      }
+
+      if (fatherBn && motherBn && nameBn && nameBn === motherBn) {
+        return 'FEMALE';
+      }
+
+      return 'UNKNOWN';
+    }
+
+    function calculateExactAgeYears(dobStr) {
+      const normalized = normalizeDob(dobStr || '');
+      const parts = normalized.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (!parts) return null;
+
+      const day = parseInt(parts[1], 10);
+      const month = parseInt(parts[2], 10);
+      const year = parseInt(parts[3], 10);
+      if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900 || year > 2100) {
+        return null;
+      }
+
+      const today = new Date();
+      let age = today.getFullYear() - year;
+      const mDiff = (today.getMonth() + 1) - month;
+      if (mDiff < 0 || (mDiff === 0 && today.getDate() < day)) {
+        age -= 1;
+      }
+      return age >= 0 ? age : null;
+    }
+
+    function computeBatchDemographics(profilesList) {
+      let maleCount = 0;
+      let femaleCount = 0;
+      let childCount = 0;
+
+      (profilesList || []).forEach(p => {
+        const g = classifyProfileGender(p);
+        if (g === 'MALE') maleCount += 1;
+        else if (g === 'FEMALE') femaleCount += 1;
+
+        const age = calculateExactAgeYears(p.dob || '');
+        if (age !== null && age < 18) {
+          childCount += 1;
+        }
+      });
+
+      return {
+        totalCount: (profilesList || []).length,
+        maleCount,
+        femaleCount,
+        childCount
+      };
+    }
+
+    function refreshSummaryFromRenderedCards() {
+      if (!isFinalSummaryActive) return;
+      const cards = document.querySelectorAll('.profile-result-card');
+      if (!cards.length) return;
+
+      const currentProfiles = [];
+      cards.forEach(card => {
+        const idx = Number(card.getAttribute('data-profile-index'));
+        if (!idx) return;
+        const storedGender = card.getAttribute('data-gender') || '';
+        const nameBn = document.getElementById(`p_${idx}_name_bn`)?.value || '';
+        const nameEn = document.getElementById(`p_${idx}_name_en`)?.value || '';
+        const fatherBn = document.getElementById(`p_${idx}_father_bn`)?.value || '';
+        const motherBn = document.getElementById(`p_${idx}_mother_bn`)?.value || '';
+        const dob = document.getElementById(`p_${idx}_dob`)?.value || '';
+
+        currentProfiles.push({
+          index: idx,
+          name: nameEn || nameBn || '',
+          name_bn: nameBn,
+          name_en: nameEn,
+          father_bn: fatherBn,
+          mother_bn: motherBn,
+          gender: storedGender,
+          dob
+        });
+      });
+
+      if (currentProfiles.length) {
+        updateProfileSummaryBarUI(currentProfiles, true);
+      }
+    }
+
+    function updateProfileSummaryBarUI(profilesList, showDemographics = false) {
+      const switcherBar = document.getElementById('profileSwitcherBar');
+      const countBadge = document.getElementById('profileCountBadge');
+      const demoBadges = document.getElementById('demographicSummaryBadges');
+      const tabsContainer = document.getElementById('profileSwitcherTabs');
+
+      const totalCount = (profilesList || []).length;
+      if (totalCount === 0) {
+        switcherBar.classList.add('hidden');
+        if (demoBadges) {
+          demoBadges.innerHTML = '';
+          demoBadges.classList.add('hidden');
+        }
+        return;
+      }
+
+      if (totalCount < 2 && !showDemographics) {
+        switcherBar.classList.add('hidden');
+        return;
+      }
+
+      countBadge.textContent = `মোট ${totalCount}টি প্রোফাইল`;
+      switcherBar.classList.remove('hidden');
+
+      if (demoBadges) {
+        if (showDemographics) {
+          const stats = computeBatchDemographics(profilesList);
+          demoBadges.innerHTML = `
+            <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/70">
+              মোট পুরুষ: ${stats.maleCount} জন
+            </span>
+            <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300 border border-pink-200/80 dark:border-pink-800/70">
+              মোট নারী: ${stats.femaleCount} জন
+            </span>
+            <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70">
+              শিশু: ${stats.childCount} জন
+            </span>
+          `;
+          demoBadges.classList.remove('hidden');
+        } else {
+          demoBadges.innerHTML = '';
+          demoBadges.classList.add('hidden');
+        }
+      }
+
+      if (totalCount >= 2) {
+        tabsContainer.classList.remove('hidden');
+        renderProfileSwitcherTabs(profilesList.map(item => ({
+          index: item.index,
+          name: item.name_en || item.name_bn || item.name || ''
+        })));
+      } else {
+        tabsContainer.innerHTML = '';
+        tabsContainer.classList.add('hidden');
+      }
+    }
+
+    async function extractProfilesFromImage(fileObj, apiKey, onStepUpdate, isFirstImage = false) {
+      let observedText = '';
+
+      if (deepScanEnabled && lensModeEnabled) {
+        if (onStepUpdate) onStepUpdate('Lens ডিপ পর্যবেক্ষণ...');
+        const lensPrompt = `Inspect EVERY corner and section of this image carefully (even if the image is rotated sideways or upside-down) for ALL Bangladesh NID cards or Birth Registration Certificates (there may be 1, 2, 3, or more separate documents—even an NID card and a Birth Registration Certificate in the same frame). Do NOT mix fields or numbers from one document/person into another person's profile. Order separate documents/persons from top to bottom (and left to right if side-by-side) in upright reading order. Read printed Bangla and English spellings EXACTLY as written on each document.`;
+        const lensRes = await callGeminiWithFallback(
+          apiKey,
+          {
+            contents: [{
+              parts: [
+                { text: lensPrompt },
+                { inline_data: { mime_type: fileObj.mimeType, data: fileObj.base64 } }
+              ]
+            }],
+            generationConfig: { temperature: 0.0 }
+          },
+          m => { if (onStepUpdate) onStepUpdate(`Lens (${m})...`); }
+        );
+        observedText = lensRes.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+
+      if (onStepUpdate) onStepUpdate(deepScanEnabled ? 'ডিপ স্ক্যান ও ওরিয়েন্টেশন প্রোফাইল তৈরি...' : 'ওরিয়েন্টেশন ও সম্পূর্ণ প্রোফাইল তৈরি...');
+
+      const lensContextBlock = observedText
+        ? `\nVisual Lens Notes:\n"""\n${observedText}\n"""`
+        : '';
+
+      const parentEnglishRule = isFirstImage
+        ? `For this FIRST image when a FEMALE ("FEMALE") NID profile is present:
+   - Identify the FIRST female NID profile in top-to-bottom / serial order in this image (even if there are male profiles before her or multiple female profiles).
+   - Provide both "father_en" and "mother_en" in ALL UPPERCASE (A-Z) for that FIRST female NID profile.
+   - If Father's English name or Mother's English name IS printed on that document, keep it in ALL UPPERCASE (preserving any colon ':' that is actually on the document).
+   - If Father's English name or Mother's English name is MISSING on that document, carefully analyze "father_bn" and "mother_bn" and generate accurate English names in ALL UPPERCASE WITHOUT adding any ':' character yourself:
+     * "মোসাঃ" / "মোসা:" / "মোসা" / "মোসা." / "মোছাঃ" -> "MST"
+     * "মোঃ" / "মো:" / "মো" / "মো." -> "MD"
+     * "আঃ" -> "ABDUL"
+     * "মৃত" -> "LATE"
+     followed by the proper English spelling of the rest of the name.
+   - For all OTHER profiles in this image, keep "father_en" and "mother_en" as "".`
+        : `For ALL profiles in this image, keep "father_en" and "mother_en" as "".`;
+
+      const extractPrompt = `First, check the orientation of the document(s) in this image so text reads normally from left to right and top to bottom:
+- If the document text is already upright and readable normally from left to right, set "clockwise_rotation_needed": 0.
+- If the document is rotated sideways or upside-down, specify how many degrees clockwise (90, 180, or 270) it must be rotated to become upright left-to-right readable.
+
+Then, scan the ENTIRE image thoroughly from top to bottom and left to right (in upright reading order)${lensModeEnabled ? ' like a high-precision visual optical scanner' : ''}${deepScanEnabled ? ' with extra character-by-character verification' : ''}.
+STRICT SEPARATION OF MULTIPLE DOCUMENTS / PERSONS:
+- If an image contains multiple separate NID cards, Birth Registration Certificates, or both an NID and a Birth Registration Certificate together, keep EVERY person/document 100% SEPARATE. NEVER mix a name, date of birth, NID number, or birth registration number from one document/person into another person's profile.
+- Order "profiles" from top to bottom (and left to right) in their upright visual reading/serial order.
+- ACCURATE GENDER DETECTION FOR EVERY MEMBER (ADULT OR CHILD):
+  * Determine "gender" ("MALE" or "FEMALE") for EVERY single profile—both adults (NID) and minors/children (Birth Registration Certificate).
+  * First check explicit gender markers on the document (e.g., "লিঙ্গ: পুরুষ" / "লিঙ্গ: মহিলা" / "লিঙ্গ: নারী" / "Sex: M" / "Sex: F" / "Gender: Male" / "Gender: Female").
+  * If gender is not explicitly printed on the document, determine it intelligently from the person's full Bangla & English name (including prefixes like মোঃ/MD vs মোসাঃ/MST, common Bangladeshi male/female given & middle names, and visual photo clues if visible on the card). Always return "MALE" or "FEMALE" when determinable.
+
+BOX / GRID BANGLA DIGITS FOR BIRTH REG & DOB:
+- Many Birth Registration Certificates have numbers printed inside individual grid boxes (e.g., ১৭ boxes for জন্ম নিবন্ধন নম্বর and boxes for জন্ম সাল / তারিখ).
+- Convert EVERY Bangla digit (০,১,২,৩,৪,৫,৬,৭,৮,৯) to English digit (0,1,2,3,4,5,6,7,8,9).
+- Pay extra care to distinguishing ১ (1), ৭ (7), ৯ (9) and ৫ (5), ৬ (6), ৮ (8) inside grid boxes.
+
+EXACT SPELLING, MISSING NAME ANALYSIS, COLON RULES & UPPERCASE ENGLISH RULES:
+1. Output Bangla names ("name_bn", "father_bn", "mother_bn") EXACTLY as printed on the document when present, EVEN IF the spelling on the document has typos or non-standard spelling.
+2. When Bangla name ("name_bn", "father_bn", or "mother_bn") is MISSING on the document (for example on an English-only Birth Registration Certificate or English section), automatically transliterate/generate the Bangla name from the English name ("name_en", "father_en", "mother_en"). When generating Bangla name from English, do NOT use ':' — instead use Bangla bisarga 'ঃ' (for example "MST" -> "মোসাঃ", "MD" -> "মোঃ"), and set "bn_synthesized": true for that profile.
+3. ALL English fields ("name_en", and when applicable "father_en", "mother_en") MUST be in ALL CAPITAL LETTERS (UPPERCASE A-Z).
+4. For English names ("name_en", and when generated "father_en", "mother_en"):
+   - Do NOT add ':' on your own when generating an English name. If ':' is already present on the document itself, keep it as printed on the document.
+   - When English person name ("name_en") is MISSING on the document, generate it from "name_bn" in ALL UPPERCASE without adding ':', and set "en_synthesized": true.
+   - Prefix mapping when generating English from Bangla:
+     * "মোসাঃ" / "মোসা:" / "মোসা" / "মোসা." / "মোছাঃ" -> "MST"
+     * "মোঃ" / "মো:" / "মো" / "মো." -> "MD"
+5. ${parentEnglishRule}
+6. Do NOT add random dots, umlauts, or stray symbols that are not on the document.
+7. "doc_category": "NID" for National ID / Smart Card, or "BIRTH" for Birth Registration Certificate.
+8. Convert "dob", "nid_number", and "birth_reg_number" to English digits (0-9). Format "dob" strictly as DD/MM/YYYY with '/' separator (e.g., "15/07/1995").
+9. "nid_number": output exact printed digits only. Never attach birth year yourself or add extra digits.
+10. TIGHT BOUNDING BOXES REQUIRED: Return tight, exact normalized [ymin, xmin, ymax, xmax] (0..1000) bounding boxes in the ORIGINAL submitted image coordinate space wrapping ONLY that specific profile's Date of Birth strip ("dob_box") and ONLY that specific profile's NID/Birth Reg number strip ("id_box"). Never return full-image coordinates [0,0,1000,1000].
+11. Omit all address fields.
+
+Return ONLY valid JSON:
+{
+  "clockwise_rotation_needed": 0,
+  "profiles": [
+    {
+      "doc_category": "NID",
+      "gender": "",
+      "name_bn": "",
+      "name_en": "",
+      "father_bn": "",
+      "mother_bn": "",
+      "father_en": "",
+      "mother_en": "",
+      "bn_synthesized": false,
+      "en_synthesized": false,
+      "dob": "",
+      "nid_number": "",
+      "birth_reg_number": "",
+      "dob_box": [0, 0, 0, 0],
+      "id_box": [0, 0, 0, 0]
+    }
+  ]
+}${lensContextBlock}`;
+
+      const { data: result, modelUsed } = await callGeminiWithFallback(
+        apiKey,
+        {
+          contents: [{
+            parts: [
+              { text: extractPrompt },
+              { inline_data: { mime_type: fileObj.mimeType, data: fileObj.base64 } }
+            ]
+          }],
+          generationConfig: {
+            response_mime_type: "application/json",
+            temperature: 0.0
+          }
+        },
+        m => { if (onStepUpdate) onStepUpdate(`Gemini (${m})...`); }
+      );
+
+      const parsed = JSON.parse(result.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+      const rawDeg = Number(parsed.clockwise_rotation_needed || 0);
+      const deg = [90, 180, 270].includes(rawDeg) ? rawDeg : 0;
+
+      let imgDataUrl = fileObj.dataUrl;
+      let imgBase64 = fileObj.base64;
+      let imgMime = fileObj.mimeType;
+      let imgThumbUrl = fileObj.thumbUrl || fileObj.dataUrl;
+
+      if (deg !== 0) {
+        if (onStepUpdate) onStepUpdate(`স্বয়ংক্রিয়ভাবে ${deg}° সোজা করা হচ্ছে...`);
+        const rotated = await rotateDataUrlByAngle(fileObj.dataUrl, fileObj.mimeType, deg);
+        imgDataUrl = rotated.dataUrl;
+        imgBase64 = rotated.base64;
+        imgMime = rotated.mimeType;
+        imgThumbUrl = await createFastThumbnailUrl(rotated.dataUrl, 240);
+      }
+
+      const rawProfiles = Array.isArray(parsed.profiles) ? parsed.profiles : [parsed];
+      const processedProfiles = [];
+
+      for (let pIdxInImage = 0; pIdxInImage < rawProfiles.length; pIdxInImage++) {
+        const p = rawProfiles[pIdxInImage];
+        let dobFormatted = normalizeDob(p.dob || '');
+        const rawCat = String(p.doc_category || '').toUpperCase();
+        let rawRegDigits = normalizeBirthRegNumber(p.birth_reg_number || '');
+        let rawNidDigits = banglaDigitsToEnglish(p.nid_number || '').replace(/[^0-9]/g, '').trim();
+
+        const isBirth = rawCat.includes('BIRTH') || (!rawNidDigits && Boolean(rawRegDigits));
+        const docCategory = isBirth ? 'BIRTH' : 'NID';
+
+        let dobBox = transformBoxForClockwiseRotation(p.dob_box, deg);
+        let idBox = transformBoxForClockwiseRotation(p.id_box, deg);
+
+        if (!dobBox || !idBox) {
+          if (onStepUpdate) onStepUpdate('তারিখ ও নম্বর অংশ ক্রপ যাচাই...');
+          const [refinedDobBox, refinedIdBox] = await Promise.all([
+            dobBox ? Promise.resolve(dobBox) : detectTightFieldBoxWithGemini(imgBase64, imgMime, 'dob', dobFormatted || p.dob, apiKey),
+            idBox ? Promise.resolve(idBox) : detectTightFieldBoxWithGemini(imgBase64, imgMime, 'id', rawNidDigits || rawRegDigits, apiKey)
+          ]);
+          if (refinedDobBox) dobBox = refinedDobBox;
+          if (refinedIdBox) idBox = refinedIdBox;
+        }
+
+        const [dobCropUrl, idCropUrl] = await Promise.all([
+          cropRegionFromDataUrl(imgDataUrl, dobBox, true, 'dob'),
+          cropRegionFromDataUrl(imgDataUrl, idBox, true, 'id')
+        ]);
+
+        if (docCategory === 'BIRTH' && idCropUrl && rawRegDigits.length !== 17) {
+          if (onStepUpdate) onStepUpdate('বক্স ডিজিট যাচাই...');
+          const boxVerifiedReg = await readBoxDigitsWithGemini(idCropUrl, 'birth_reg', apiKey);
+          const verifiedRegDigits = normalizeBirthRegNumber(boxVerifiedReg);
+          if (verifiedRegDigits.length === 17 || (!rawRegDigits && verifiedRegDigits.length >= 10)) {
+            rawRegDigits = verifiedRegDigits;
+          }
+        }
+
+        if (dobCropUrl && (!dobFormatted || !extractBirthYear(dobFormatted))) {
+          if (onStepUpdate) onStepUpdate('জন্ম সাল বক্স যাচাই...');
+          const boxVerifiedDob = await readBoxDigitsWithGemini(dobCropUrl, 'dob', apiKey);
+          const normalizedBoxDob = normalizeDob(boxVerifiedDob);
+          if (normalizedBoxDob) {
+            dobFormatted = normalizedBoxDob;
+          }
+        }
+
+        const finalNid = docCategory === 'NID' ? normalizeNidNumber(rawNidDigits, dobFormatted) : '';
+        const finalReg = docCategory === 'BIRTH' ? rawRegDigits : '';
+
+        const bnSynth = Boolean(p.bn_synthesized);
+        const enSynth = Boolean(p.en_synthesized);
+        const nameBnClean = preserveDocumentBangla(p.name_bn || '', bnSynth);
+        const nameEnClean = formatUppercaseEnglish(p.name_en || '', enSynth);
+        const fatherBnClean = preserveDocumentBangla(p.father_bn || '', bnSynth);
+        const motherBnClean = preserveDocumentBangla(p.mother_bn || '', bnSynth);
+        const isFemale = inferFemaleFromProfile(p, nameBnClean, nameEnClean, fatherBnClean, motherBnClean);
+        const detectedGender = classifyProfileGender({
+          gender: p.gender || p.sex || '',
+          name_bn: nameBnClean,
+          name_en: nameEnClean,
+          father_bn: fatherBnClean,
+          mother_bn: motherBnClean
+        });
+
+        processedProfiles.push({
+          modelUsed,
+          docCategory,
+          docLabel: docCategory === 'BIRTH' ? 'জন্ম নিবন্ধন (Birth Reg)' : 'NID Card',
+          gender: detectedGender !== 'UNKNOWN' ? detectedGender : (isFemale ? 'FEMALE' : ''),
+          isFemale,
+          showParentEn: false,
+          bn_synthesized: bnSynth,
+          en_synthesized: enSynth,
+          name_bn: nameBnClean,
+          name_en: nameEnClean,
+          father_bn: fatherBnClean,
+          mother_bn: motherBnClean,
+          raw_father_en: formatUppercaseEnglish(p.father_en || '', enSynth),
+          raw_mother_en: formatUppercaseEnglish(p.mother_en || '', enSynth),
+          father_en: '',
+          mother_en: '',
+          dob: dobFormatted,
+          nid_number: finalNid,
+          birth_reg_number: finalReg,
+          dobCropUrl,
+          idCropUrl,
+          docDataUrl: imgDataUrl,
+          uprightThumbUrl: imgThumbUrl
+        });
+      }
+
+      if (isFirstImage && processedProfiles.length > 0) {
+        const firstFemaleNidIdx = processedProfiles.findIndex(item => item.isFemale && item.docCategory === 'NID');
+        if (firstFemaleNidIdx !== -1) {
+          const targetFemaleProfile = processedProfiles.splice(firstFemaleNidIdx, 1)[0];
+          targetFemaleProfile.showParentEn = true;
+          targetFemaleProfile.father_en = targetFemaleProfile.raw_father_en || '';
+          targetFemaleProfile.mother_en = targetFemaleProfile.raw_mother_en || '';
+          processedProfiles.unshift(targetFemaleProfile);
+        }
+      }
+
+      return processedProfiles;
+    }
+
+    function renderProfileSwitcherTabs(profilesMeta) {
+      const switcherBar = document.getElementById('profileSwitcherBar');
+      const countBadge = document.getElementById('profileCountBadge');
+      const tabsContainer = document.getElementById('profileSwitcherTabs');
+
+      if (!profilesMeta || profilesMeta.length < 2) {
+        switcherBar.classList.add('hidden');
+        return;
+      }
+
+      countBadge.textContent = `মোট ${profilesMeta.length}টি প্রোফাইল`;
+      switcherBar.classList.remove('hidden');
+      tabsContainer.innerHTML = profilesMeta.map(item => {
+        const isActive = item.index === activeProfileIndex;
+        const activeClass = isActive
+          ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-500';
+        const tabName = item.name ? ` ${formatTabName(item.name, 10)}` : '';
+        return `
+          <button id="switcher-tab-${item.index}" onclick="switchToProfile(${item.index})" type="button"
+            title="${formatProfileTagPlain(item.index)} ${item.name || ''}"
+            class="px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition shrink-0 ${activeClass}">
+            ${formatProfileTagHtml(item.index)}${tabName}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function switchToProfile(profileIdx, silent = false) {
+      activeProfileIndex = profileIdx;
+
+      for (let i = 1; i <= totalGeneratedProfiles; i++) {
+        const tab = document.getElementById(`switcher-tab-${i}`);
+        const card = document.getElementById(`profile-card-${i}`);
+        if (tab) {
+          if (i === profileIdx) {
+            tab.className = 'px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition shrink-0 bg-emerald-600 text-white border-emerald-600 shadow-sm';
+          } else {
+            tab.className = 'px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition shrink-0 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-500';
+          }
+        }
+        if (card) {
+          if (i === profileIdx) {
+            card.classList.remove('hidden');
+          } else {
+            card.classList.add('hidden');
+          }
+        }
+      }
+
+      const activeCard = document.getElementById(`profile-card-${profileIdx}`);
+      if (activeCard) {
+        activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      if (!silent) {
+        showToast(`${formatProfileTagPlain(profileIdx)} চালু হয়েছে`);
+      }
+    }
+
+    function collectDomProfileFields(pIndex) {
+      const sections = {};
+      PROFILE_FIELD_KEYS.forEach(key => {
+        const box = document.getElementById(`box_p_${pIndex}_${key}`);
+        const isHidden = box ? box.classList.contains('hidden') : false;
+        const el = document.getElementById(`p_${pIndex}_${key}`);
+        sections[key] = isHidden ? '' : ((el?.value || '').trim());
+      });
+      return sections;
+    }
+
+    function buildNormalizedBatchProfile(rawProfileData, fileObj, serialNum) {
+      const showParentEn = Boolean(rawProfileData.showParentEn);
+      const displayThumb = rawProfileData.uprightThumbUrl || fileObj.thumbUrl || fileObj.dataUrl;
+      const safeDobCrop = rawProfileData.dobCropUrl || '';
+      const safeIdCrop = rawProfileData.idCropUrl || '';
+      const bnSynth = Boolean(rawProfileData.bn_synthesized);
+      const enSynth = Boolean(rawProfileData.en_synthesized);
+
+      return {
+        ...rawProfileData,
+        sourceSerial: serialNum,
+        displayThumb,
+        bn_synthesized: bnSynth,
+        en_synthesized: enSynth,
+        name_bn: preserveDocumentBangla(rawProfileData.name_bn, bnSynth),
+        name_en: formatUppercaseEnglish(rawProfileData.name_en, enSynth),
+        father_bn: preserveDocumentBangla(rawProfileData.father_bn, bnSynth),
+        mother_bn: preserveDocumentBangla(rawProfileData.mother_bn, bnSynth),
+        showParentEn,
+        father_en: showParentEn ? formatUppercaseEnglish(rawProfileData.father_en, enSynth) : '',
+        mother_en: showParentEn ? formatUppercaseEnglish(rawProfileData.mother_en, enSynth) : '',
+        dobCropUrl: safeDobCrop,
+        idCropUrl: safeIdCrop
+      };
+    }
+
+    function syncRenderedBatchJobs(preferredActiveProfileIdx = null, isAllProcessingFinished = false) {
+      const container = document.getElementById('resultsContainer');
+      const switcherBar = document.getElementById('profileSwitcherBar');
+      isFinalSummaryActive = Boolean(isAllProcessingFinished);
+
+      if (!currentBatchJobs.length) {
+        container.innerHTML = '';
+        switcherBar.classList.add('hidden');
+        totalGeneratedProfiles = 0;
+        return [];
+      }
+
+      const prevEditStates = {};
+      const prevParentStates = {};
+      document.querySelectorAll('.profile-result-card').forEach(card => {
+        const idx = Number(card.getAttribute('data-profile-index'));
+        if (!idx) return;
+        const editCb = card.querySelector('.profile-edit-toggle');
+        const parentCb = card.querySelector('.profile-parent-toggle');
+        if (editCb) prevEditStates[idx] = editCb.checked;
+        if (parentCb) prevParentStates[idx] = parentCb.checked;
+      });
+
+      Object.keys(profileCropStore).forEach(k => delete profileCropStore[k]);
+      totalGeneratedProfiles = 0;
+
+      const profilesMeta = [];
+      const batchMembers = [];
+      const htmlBlocks = [];
+
+      currentBatchJobs.forEach((job, jobIdx) => {
+        const serialNum = jobIdx + 1;
+
+        if (job.status === 'loading') {
+          htmlBlocks.push(createLoadingCard(jobIdx, job.file));
+          return;
+        }
+
+        if (job.status === 'error') {
+          htmlBlocks.push(createErrorCard(jobIdx, job.errorMsg, serialNum));
+          return;
+        }
+
+        if (job.status === 'done' && Array.isArray(job.profiles)) {
+          job.profiles.forEach(profileData => {
+            totalGeneratedProfiles += 1;
+            const pIndex = totalGeneratedProfiles;
+
+            profileCropStore[pIndex] = {
+              dobCropUrl: profileData.dobCropUrl || '',
+              idCropUrl: profileData.idCropUrl || '',
+              docDataUrl: profileData.docDataUrl || job.file.dataUrl
+            };
+
+            profilesMeta.push({
+              index: pIndex,
+              name: profileData.name_en || profileData.name_bn || '',
+              name_bn: profileData.name_bn || '',
+              name_en: profileData.name_en || '',
+              father_bn: profileData.father_bn || '',
+              mother_bn: profileData.mother_bn || '',
+              gender: profileData.gender || '',
+              dob: profileData.dob || ''
+            });
+
+            batchMembers.push({
+              index: pIndex,
+              name: profileData.name_en || profileData.name_bn || 'অজানা নাম',
+              idNo: profileData.nid_number || profileData.birth_reg_number || '',
+              dob: profileData.dob || '',
+              gender: profileData.gender || '',
+              docCategory: profileData.docCategory,
+              docLabel: profileData.docLabel,
+              sourceSerial: serialNum,
+              showParentEn: Boolean(profileData.showParentEn),
+              bn_synthesized: Boolean(profileData.bn_synthesized),
+              en_synthesized: Boolean(profileData.en_synthesized),
+              sections: {
+                name_bn: profileData.name_bn || '',
+                name_en: profileData.name_en || '',
+                father_bn: profileData.father_bn || '',
+                mother_bn: profileData.mother_bn || '',
+                father_en: profileData.father_en || '',
+                mother_en: profileData.mother_en || '',
+                dob: profileData.dob || '',
+                nid_number: profileData.nid_number || '',
+                birth_reg_number: profileData.birth_reg_number || ''
+              }
+            });
+
+            htmlBlocks.push(createProfileCard(pIndex, job.file, profileData, false));
+          });
+        }
+      });
+
+      container.innerHTML = htmlBlocks.join('');
+
+      Object.entries(prevEditStates).forEach(([idxStr, isChecked]) => {
+        if (!isChecked) return;
+        const idx = Number(idxStr);
+        const card = document.getElementById(`profile-card-${idx}`);
+        const cb = card?.querySelector('.profile-edit-toggle');
+        if (cb) {
+          cb.checked = true;
+          toggleProfileEditMode(idx, true, true);
+        }
+      });
+
+      Object.entries(prevParentStates).forEach(([idxStr, isChecked]) => {
+        if (isChecked) return;
+        const idx = Number(idxStr);
+        const card = document.getElementById(`profile-card-${idx}`);
+        const cb = card?.querySelector('.profile-parent-toggle');
+        if (cb) {
+          cb.checked = false;
+          toggleParentNamesVisibility(idx, false, true);
+        }
+      });
+
+      if (profilesMeta.length >= 1) {
+        const targetIdx = preferredActiveProfileIdx && preferredActiveProfileIdx <= totalGeneratedProfiles
+          ? preferredActiveProfileIdx
+          : Math.min(Math.max(1, activeProfileIndex), totalGeneratedProfiles);
+        activeProfileIndex = targetIdx;
+        updateProfileSummaryBarUI(profilesMeta, isAllProcessingFinished);
+        if (profilesMeta.length >= 2) {
+          switchToProfile(targetIdx, true);
+        }
+      } else {
+        activeProfileIndex = 1;
+        switcherBar.classList.add('hidden');
+      }
+
+      return batchMembers;
+    }
+
+    async function extractAllData() {
+      const apiKey = localStorage.getItem(API_KEY_STORAGE);
+      if (!apiKey) {
+        openApiModal();
+        showToast('আগে API Key যোগ করুন');
+        return;
+      }
+      if (!selectedFiles.length) return;
+
+      reindexSelectedFiles();
+      const orderedFiles = selectedFiles.slice();
+
+      const btn = document.getElementById('extractBtn');
+      const switcherBar = document.getElementById('profileSwitcherBar');
+      const demoBadges = document.getElementById('demographicSummaryBadges');
+      const srcBadge = document.getElementById('historySourceBadge');
+
+      if (demoBadges) {
+        demoBadges.innerHTML = '';
+        demoBadges.classList.add('hidden');
+      }
+      if (srcBadge) {
+        srcBadge.textContent = '';
+        srcBadge.classList.add('hidden');
+      }
+
+      btn.disabled = true;
+      switcherBar.classList.add('hidden');
+      totalGeneratedProfiles = 0;
+      activeProfileIndex = 1;
+      currentBatchHistoryId = null;
+      isFinalSummaryActive = false;
+
+      currentBatchJobs = orderedFiles.map((file, idx) => ({
+        jobIndex: idx,
+        file,
+        status: 'loading',
+        profiles: [],
+        errorMsg: ''
+      }));
+
+      syncRenderedBatchJobs(1, false);
+
+      let completedFiles = 0;
+      const concurrency = Math.min(2, orderedFiles.length);
+      let nextIdx = 0;
+
+      async function worker() {
+        while (nextIdx < orderedFiles.length) {
+          const i = nextIdx++;
+          const serialNum = i + 1;
+
+          try {
+            const profiles = await extractProfilesFromImage(
+              orderedFiles[i],
+              apiKey,
+              stageText => {
+                const sub = document.getElementById(`job-status-${i}`);
+                if (sub) sub.textContent = `ছবি #${serialNum} — ${stageText}`;
+              },
+              i === 0
+            );
+
+            currentBatchJobs[i].status = 'done';
+            currentBatchJobs[i].profiles = profiles.map(p => buildNormalizedBatchProfile(p, orderedFiles[i], serialNum));
+          } catch (err) {
+            currentBatchJobs[i].status = 'error';
+            currentBatchJobs[i].errorMsg = err.message || 'সার্ভার লোডের কারণে যাচাই করা সম্ভব হয়নি';
+          }
+
+          syncRenderedBatchJobs(1, false);
+          completedFiles++;
+          btn.textContent = `প্রসেস হচ্ছে: ${completedFiles} / ${orderedFiles.length} (${totalGeneratedProfiles}টি প্রোফাইল প্রস্তুত)...`;
+        }
+      }
+
+      await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+      const finalMembers = syncRenderedBatchJobs(1, true);
+      if (finalMembers.length > 0) {
+        for (let idx = 0; idx < finalMembers.length; idx++) {
+          const domSecs = collectDomProfileFields(finalMembers[idx].index);
+          finalMembers[idx].sections = { ...finalMembers[idx].sections, ...domSecs };
+          finalMembers[idx].name = domSecs.name_en || domSecs.name_bn || finalMembers[idx].name;
+          finalMembers[idx].idNo = domSecs.nid_number || domSecs.birth_reg_number || finalMembers[idx].idNo;
+          finalMembers[idx].dob = domSecs.dob || finalMembers[idx].dob;
+        }
+        currentBatchHistoryId = saveBatchToHistory(finalMembers, orderedFiles.length);
+      }
+
+      btn.disabled = false;
+      btn.textContent = `আবার সবগুলো (${orderedFiles.length}টি) ছবি প্রসেস করুন`;
+
+      const failedCount = currentBatchJobs.filter(j => j.status === 'error').length;
+      if (totalGeneratedProfiles > 0 && failedCount === 0) {
+        showToast(`${totalGeneratedProfiles}টি প্রোফাইল (১টি পরিবার হিস্ট্রি) প্রস্তুত!`);
+      } else if (failedCount > 0) {
+        showToast(`${failedCount}টি ছবি যাচাই ব্যর্থ হয়েছে — শুধু ঐ ছবিটি পুনরায় যাচাই করতে পারবেন`);
+      }
+    }
+
+    async function retrySingleFailedDocument(jobIdx) {
+      const apiKey = localStorage.getItem(API_KEY_STORAGE);
+      if (!apiKey) {
+        openApiModal();
+        showToast('আগে API Key যোগ করুন');
+        return;
+      }
+
+      const job = currentBatchJobs[jobIdx];
+      if (!job || !job.file) {
+        showToast('পুনরায় যাচাই করার মতো ফাইল পাওয়া যায়নি');
+        return;
+      }
+
+      const serialNum = jobIdx + 1;
+      job.status = 'loading';
+      job.errorMsg = '';
+      syncRenderedBatchJobs(null, false);
+
+      try {
+        const profiles = await extractProfilesFromImage(
+          job.file,
+          apiKey,
+          stageText => {
+            const sub = document.getElementById(`job-status-${jobIdx}`);
+            if (sub) sub.textContent = `ছবি #${serialNum} (পুনঃযাচাই) — ${stageText}`;
+          },
+          jobIdx === 0
+        );
+
+        job.status = 'done';
+        job.profiles = profiles.map(p => buildNormalizedBatchProfile(p, job.file, serialNum));
+
+        let firstRecoveredProfileIdx = 1;
+        for (let j = 0; j < jobIdx; j++) {
+          if (currentBatchJobs[j]?.status === 'done') {
+            firstRecoveredProfileIdx += currentBatchJobs[j].profiles.length;
+          }
+        }
+
+        const isBatchDone = currentBatchJobs.every(j => j.status !== 'loading');
+        const updatedMembers = syncRenderedBatchJobs(firstRecoveredProfileIdx, isBatchDone);
+        if (updatedMembers.length > 0) {
+          for (let idx = 0; idx < updatedMembers.length; idx++) {
+            const domSecs = collectDomProfileFields(updatedMembers[idx].index);
+            updatedMembers[idx].sections = { ...updatedMembers[idx].sections, ...domSecs };
+            updatedMembers[idx].name = domSecs.name_en || domSecs.name_bn || updatedMembers[idx].name;
+            updatedMembers[idx].idNo = domSecs.nid_number || domSecs.birth_reg_number || updatedMembers[idx].idNo;
+            updatedMembers[idx].dob = domSecs.dob || updatedMembers[idx].dob;
+          }
+          if (currentBatchHistoryId) {
+            updateBatchInHistory(currentBatchHistoryId, updatedMembers, currentBatchJobs.length);
+          } else {
+            currentBatchHistoryId = saveBatchToHistory(updatedMembers, currentBatchJobs.length);
+          }
+        }
+
+        showToast(`ছবি #${serialNum} সফলভাবে যাচাই হয়েছে!`);
+      } catch (err) {
+        job.status = 'error';
+        job.errorMsg = err.message || 'সার্ভার লোডের কারণে যাচাই করা সম্ভব হয়নি';
+        const isBatchDone = currentBatchJobs.every(j => j.status !== 'loading');
+        syncRenderedBatchJobs(null, isBatchDone);
+        showToast(`ছবি #${serialNum} আবারও ব্যর্থ হয়েছে — কিছুক্ষণ পর চেষ্টা করুন`);
+      }
+    }
+
+    function createLoadingCard(index, file) {
+      const serialNum = index + 1;
+      return `
+        <div id="image-job-${index}" class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 card-shadow border border-emerald-100 dark:border-slate-800 animate-pulse flex items-center gap-3">
+          <img src="${file.thumbUrl || file.dataUrl}" decoding="async" class="w-10 h-10 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+          <div class="min-w-0">
+            <h3 id="job-status-${index}" class="font-bold text-slate-800 dark:text-slate-100 text-xs sm:text-sm truncate">ছবি #${serialNum} — বিশ্লেষণ করা হচ্ছে...</h3>
+            <p class="text-[11px] text-slate-400 truncate">সিরিয়াল #${serialNum} • ${file.name} (${file.width}×${file.height})</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function createErrorCard(index, msg, serialNum = index + 1) {
+      const job = currentBatchJobs[index];
+      const fileObj = job?.file;
+      const thumbHtml = fileObj
+        ? `<img src="${fileObj.thumbUrl || fileObj.dataUrl}" decoding="async" class="w-11 h-11 rounded-lg object-cover border border-rose-300 dark:border-rose-700 shrink-0" />`
+        : '';
+      const fileMeta = fileObj
+        ? `<p class="text-[11px] text-rose-500/90 dark:text-rose-400/80 truncate">${fileObj.name} (${fileObj.width}×${fileObj.height})</p>`
+        : '';
+
+      return `
+        <div id="image-job-${index}" class="bg-rose-50 dark:bg-rose-950/40 rounded-2xl p-4 border border-rose-200 dark:border-rose-800 space-y-2.5">
+          <div class="flex items-start justify-between gap-2.5 flex-wrap">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              ${thumbHtml}
+              <div class="min-w-0">
+                <h3 class="font-bold text-rose-800 dark:text-rose-300 text-sm">ছবি #${serialNum} — যাচাই ব্যর্থ হয়েছে</h3>
+                ${fileMeta}
+                <p class="text-xs text-rose-600 dark:text-rose-400 mt-0.5 break-words">${msg}</p>
+              </div>
+            </div>
+            <button onclick="retrySingleFailedDocument(${index})" type="button" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition shrink-0">
+              <span>↻</span>
+              <span>এই ছবিটি পুনরায় যাচাই করুন</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function fieldRow(profileIdx, key, label, value, options = {}) {
+      const {
+        check10Or17 = false,
+        cropImgUrl = '',
+        forceUpper = false,
+        forceBnBisarga = false,
+        rescanPurpose = '',
+        scale12BirthBox = false,
+        valueTextSizeClass = 'text-xs sm:text-sm'
+      } = options;
+      const inputId = `p_${profileIdx}_${key}`;
+      const rawTrimmed = (value || '').trim();
+      let cleanVal = rawTrimmed;
+      if (forceUpper) {
+        cleanVal = formatUppercaseEnglish(rawTrimmed, false);
+      } else if (forceBnBisarga) {
+        cleanVal = preserveDocumentBangla(rawTrimmed, true);
+      }
+      const safeVal = cleanVal.replace(/"/g, '&quot;');
+      const isInvalid = check10Or17 && !isValid10Or17Digits(cleanVal);
+      const isMissing = !check10Or17 && !cleanVal;
+      const digitCount = getDigitCount(cleanVal);
+
+      let boxClass = 'bg-slate-50 dark:bg-slate-800/70 rounded-xl p-2.5 border border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2 transition';
+      if (isInvalid) {
+        boxClass = 'bg-rose-50/90 dark:bg-rose-950/50 rounded-xl p-2.5 border-2 border-rose-500 dark:border-rose-500 flex items-start justify-between gap-2 transition';
+      } else if (isMissing) {
+        boxClass = 'bg-amber-50/70 dark:bg-amber-950/30 rounded-xl p-2.5 border border-amber-300 dark:border-amber-700 flex items-center justify-between gap-2 transition';
+      }
+
+      const handlers = [];
+      if (forceUpper) {
+        handlers.push(`this.value = formatUppercaseEnglish(this.value, false)`);
+      } else if (forceBnBisarga) {
+        handlers.push(`this.value = preserveDocumentBangla(this.value, true)`);
+      }
+      if (check10Or17) {
+        handlers.push(`syncIdValidation('${inputId}')`);
+      }
+      if (key === 'name_bn' || key === 'name_en' || key === 'dob') {
+        handlers.push(`refreshSummaryFromRenderedCards()`);
+      }
+      const onInputAttr = handlers.length ? `oninput="${handlers.join('; ')}"` : '';
+
+      const rescanBtnHtml = rescanPurpose
+        ? `<button onclick="rescanBoxField(${profileIdx}, '${key}', '${rescanPurpose}', this)" type="button" class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-100/90 dark:bg-emerald-900/60 hover:bg-emerald-200 dark:hover:bg-emerald-800 text-emerald-800 dark:text-emerald-200 transition shrink-0" title="বক্সের বাংলা সংখ্যা আবার স্ক্যান করে ইংরেজিতে রূপান্তর করুন">↻ স্ক্যান</button>`
+        : '';
+
+      const previewImgClass = scale12BirthBox
+        ? 'h-[43px] max-w-[296px] w-auto object-contain rounded border border-slate-300/80 dark:border-slate-600 bg-white px-1.5 py-0.5 shadow-2xs select-none pointer-events-none'
+        : 'h-7 max-w-[190px] w-auto object-contain rounded border border-slate-300/80 dark:border-slate-600 bg-white px-1 py-0.5 shadow-2xs select-none pointer-events-none';
+
+      const cropPreviewHtml = cropImgUrl
+        ? `<div class="mb-1.5 flex items-center gap-1.5 flex-wrap">
+             <img src="${cropImgUrl}" alt="Preview" draggable="false" decoding="async" class="${previewImgClass}" />
+             ${rescanBtnHtml}
+           </div>`
+        : (rescanBtnHtml ? `<div class="mb-1.5 flex items-center gap-1.5">${rescanBtnHtml}</div>` : '');
+
+      const redBadgeHtml = check10Or17
+        ? `<span id="badge_${inputId}" class="${isInvalid ? 'inline-flex' : 'hidden'} items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white shrink-0">⚠️ Red Sign</span>`
+        : '';
+
+      const warningTextHtml = check10Or17
+        ? `<p id="msg_${inputId}" class="${isInvalid ? 'block' : 'hidden'} text-[11px] font-semibold text-rose-600 dark:text-rose-400 mt-1">⚠️ ১০ বা ১৭ ডিজিট নম্বর নেই (বর্তমানে ${digitCount} ডিজিট)</p>`
+        : '';
+
+      return `
+        <div id="box_${inputId}" class="${boxClass}">
+          <div class="flex-1 min-w-0">
+            ${cropPreviewHtml}
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label class="block text-[11px] text-slate-400">${label}</label>
+              ${redBadgeHtml}
+            </div>
+            <input id="${inputId}" type="text" value="${safeVal}" readonly placeholder="তথ্য লিখুন..." ${onInputAttr} class="w-full bg-transparent ${valueTextSizeClass} font-medium text-slate-800 dark:text-slate-100 focus:outline-none mt-0.5 cursor-default opacity-90 transition" />
+            ${warningTextHtml}
+          </div>
+          <button onclick="copyById('${inputId}', this)" type="button" class="p-2 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg hover:bg-white dark:hover:bg-slate-700 transition shrink-0" title="Copy">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          </button>
+        </div>
+      `;
+    }
+
+    function createProfileCard(profileIdx, file, data, isHiddenInitially = false) {
+      const fullName = data.name_en || data.name_bn || '';
+      const titleHtml = fullName ? `${formatProfileTagHtml(profileIdx)} ${fullName}` : formatProfileTagHtml(profileIdx);
+      const hiddenClass = isHiddenInitially ? 'hidden' : '';
+      const serialBadge = data.sourceSerial ? `<span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50/70 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">ছবি #${data.sourceSerial}</span>` : '';
+
+      const fallbackThumb = data.displayThumb || (file && (file.thumbUrl || file.dataUrl)) || '';
+      const thumbImgHtml = fallbackThumb
+        ? `<img src="${fallbackThumb}" decoding="async" class="w-10 h-10 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />`
+        : `<div class="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/70 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0">#${profileIdx}</div>`;
+
+      const dobCrop = data.dobCropUrl || '';
+      const idCrop = data.idCropUrl || '';
+
+      const idSectionHtml = data.docCategory === 'BIRTH'
+        ? fieldRow(profileIdx, 'birth_reg_number', 'Birth Registration Number (10 or 17 Digits)', data.birth_reg_number, {
+            check10Or17: true,
+            cropImgUrl: idCrop,
+            rescanPurpose: idCrop ? 'birth_reg' : '',
+            scale12BirthBox: true,
+            valueTextSizeClass: 'text-[15.6px] sm:text-[18.2px]'
+          })
+        : fieldRow(profileIdx, 'nid_number', 'NID Number (10 or 17 Digits)', data.nid_number, {
+            check10Or17: true,
+            cropImgUrl: idCrop,
+            rescanPurpose: idCrop ? 'nid' : '',
+            valueTextSizeClass: 'text-[15.6px] sm:text-[18.2px]'
+          });
+
+      const parentEnglishFieldsHtml = data.showParentEn
+        ? `
+            ${fieldRow(profileIdx, 'father_en', "Father's Name (English)", data.father_en, { forceUpper: true })}
+            ${fieldRow(profileIdx, 'mother_en', "Mother's Name (English)", data.mother_en, { forceUpper: true })}
+          `
+        : '';
+
+      const parentToggleHtml = `
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 shrink-0" title="বাবা-মায়ের নাম দেখানো বা হাইড করা">
+          <input type="checkbox" checked onchange="toggleParentNamesVisibility(${profileIdx}, this.checked)" class="profile-parent-toggle sr-only peer" />
+          <span class="w-7 h-4 bg-slate-300 dark:bg-slate-600 peer-checked:bg-emerald-600 rounded-full relative transition after:content-[''] after:w-3 after:h-3 after:bg-white after:rounded-full after:absolute after:top-0.5 after:left-0.5 peer-checked:after:translate-x-3 after:transition"></span>
+          <span>বাবা-মা</span>
+        </label>
+      `;
+
+      const editToggleHtml = `
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 shrink-0" title="এই প্রোফাইলের বক্সগুলো ইডিট চালু বা বন্ধ করুন">
+          <input type="checkbox" onchange="toggleProfileEditMode(${profileIdx}, this.checked)" class="profile-edit-toggle sr-only peer" />
+          <span class="w-7 h-4 bg-slate-300 dark:bg-slate-600 peer-checked:bg-amber-500 rounded-full relative transition after:content-[''] after:w-3 after:h-3 after:bg-white after:rounded-full after:absolute after:top-0.5 after:left-0.5 peer-checked:after:translate-x-3 after:transition"></span>
+          <span>ইডিট</span>
+        </label>
+      `;
+
+      const bnOpts = { forceBnBisarga: Boolean(data.bn_synthesized) };
+      const safeGenderAttr = String(data.gender || '').replace(/"/g, '&quot;');
+
+      return `
+        <div id="profile-card-${profileIdx}" data-profile-index="${profileIdx}" data-gender="${safeGenderAttr}" class="profile-result-card ${hiddenClass} bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 card-shadow border border-slate-100 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5 flex-wrap">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${thumbImgHtml}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="inline-flex items-center text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400">
+                    ${formatProfileTagHtml(profileIdx)}
+                  </span>
+                  <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    ${data.docLabel}
+                  </span>
+                  ${serialBadge}
+                </div>
+                <h3 class="font-bold text-slate-900 dark:text-white text-sm mt-0.5 break-words">${titleHtml}</h3>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+              ${editToggleHtml}
+              ${parentToggleHtml}
+              <button onclick="copyProfileSectionsIndividually(${profileIdx})" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition whitespace-nowrap shrink-0">
+                প্রোফাইল কপি
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${fieldRow(profileIdx, 'name_bn', 'নাম (বাংলা)', data.name_bn, bnOpts)}
+            ${fieldRow(profileIdx, 'name_en', 'Name (English)', data.name_en, { forceUpper: true })}
+            ${fieldRow(profileIdx, 'father_bn', 'পিতার নাম (বাংলা)', data.father_bn, bnOpts)}
+            ${fieldRow(profileIdx, 'mother_bn', 'মাতার নাম (বাংলা)', data.mother_bn, bnOpts)}
+            ${parentEnglishFieldsHtml}
+            ${fieldRow(profileIdx, 'dob', 'Date of Birth (DD/MM/YYYY)', data.dob, {
+              cropImgUrl: dobCrop,
+              rescanPurpose: dobCrop ? 'dob' : '',
+              valueTextSizeClass: 'text-[14.4px] sm:text-[16.8px]'
+            })}
+            ${idSectionHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function copyById(id, btnEl) {
+      const el = document.getElementById(id);
+      if (!el || !el.value.trim()) {
+        showToast('কপি করার মতো তথ্য নেই');
+        return;
+      }
+      navigator.clipboard.writeText(el.value.trim());
+      showToast('কপি হয়েছে!');
+      if (btnEl) {
+        btnEl.classList.add('text-emerald-600');
+        setTimeout(() => btnEl.classList.remove('text-emerald-600'), 1000);
+      }
+    }
+
+    async function copySectionValuesSequentially(valuesList, tagPrefix) {
+      const nonEmpty = (valuesList || []).map(v => String(v || '').trim()).filter(Boolean);
+      if (!nonEmpty.length) {
+        showToast('কপি করার মতো কোনো সেকশন নেই');
+        return;
+      }
+      for (let i = 0; i < nonEmpty.length; i++) {
+        const val = nonEmpty[i];
+        try {
+          await navigator.clipboard.writeText(val);
+        } catch (_) {
+          const temp = document.createElement('textarea');
+          temp.value = val;
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand('copy');
+          document.body.removeChild(temp);
+        }
+        showToast(`${tagPrefix} সেকশন (${i + 1}/${nonEmpty.length}) কপি হয়েছে`);
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+    }
+
+    async function copyProfileSectionsIndividually(profileIdx) {
+      const nonEmptySections = [];
+      PROFILE_FIELD_KEYS.forEach(key => {
+        const box = document.getElementById(`box_p_${profileIdx}_${key}`);
+        if (box && box.classList.contains('hidden')) return;
+        const el = document.getElementById(`p_${profileIdx}_${key}`);
+        const val = (el?.value || '').trim();
+        if (val) {
+          nonEmptySections.push(val);
+        }
+      });
+
+      await copySectionValuesSequentially(nonEmptySections, formatProfileTagPlain(profileIdx));
+    }
+
+    async function copyAllProfilesIndividual() {
+      const cards = document.querySelectorAll('.profile-result-card');
+      let copiedAny = false;
+      for (const c of cards) {
+        const idx = Number(c.getAttribute('data-profile-index'));
+        if (idx) {
+          await copyProfileSectionsIndividually(idx);
+          copiedAny = true;
+        }
+      }
+      if (!copiedAny) {
+        showToast('কপি করার মতো কোনো সেকশন নেই');
+      }
+    }
+
+    function saveBatchToHistory(members, docCount) {
+      try {
+        const newId = 'batch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        list.unshift({
+          id: newId,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          docCount,
+          memberCount: members.length,
+          members
+        });
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX_ITEMS)));
+        renderHistory();
+        return newId;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function updateBatchInHistory(historyId, members, docCount) {
+      try {
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        const idx = list.findIndex(x => x.id === historyId);
+        if (idx === -1) {
+          saveBatchToHistory(members, docCount);
+          return;
+        }
+        list[idx] = {
+          ...list[idx],
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          docCount,
+          memberCount: members.length,
+          members
+        };
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, HISTORY_MAX_ITEMS)));
+        renderHistory();
+      } catch (_) {}
+    }
+
+    function loadHistoryBatchIntoMainView(historyId, focusMemberIdx = 0) {
+      const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      const batchIdx = list.findIndex(x => x.id === historyId);
+      const found = batchIdx !== -1 ? list[batchIdx] : null;
+      if (!found || !Array.isArray(found.members) || !found.members.length) {
+        showToast('লোড করার মতো প্রোফাইল তথ্য পাওয়া যায়নি');
+        return;
+      }
+
+      currentBatchJobs = [];
+      currentBatchHistoryId = historyId;
+      isFinalSummaryActive = true;
+
+      const familyNo = list.length - batchIdx;
+      const container = document.getElementById('resultsContainer');
+      const switcherBar = document.getElementById('profileSwitcherBar');
+      const srcBadge = document.getElementById('historySourceBadge');
+
+      container.innerHTML = '';
+      totalGeneratedProfiles = 0;
+      const targetActiveIdx = Math.min(Math.max(1, Number(focusMemberIdx) + 1), found.members.length);
+      activeProfileIndex = targetActiveIdx;
+
+      const profilesMeta = [];
+
+      found.members.forEach((m, mIdx) => {
+        totalGeneratedProfiles += 1;
+        const pIndex = totalGeneratedProfiles;
+        const secs = m.sections || {};
+        const isBirth = m.docCategory === 'BIRTH' || (!secs.nid_number && Boolean(secs.birth_reg_number));
+        const showParentEn = typeof m.showParentEn === 'boolean'
+          ? m.showParentEn
+          : Boolean((secs.father_en || '').trim() || (secs.mother_en || '').trim());
+
+        const profileData = {
+          docCategory: isBirth ? 'BIRTH' : 'NID',
+          docLabel: m.docLabel || (isBirth ? 'জন্ম নিবন্ধন (Birth Reg)' : 'NID Card'),
+          sourceSerial: m.sourceSerial || (mIdx + 1),
+          gender: m.gender || '',
+          showParentEn,
+          bn_synthesized: Boolean(m.bn_synthesized),
+          en_synthesized: Boolean(m.en_synthesized),
+          name_bn: secs.name_bn || '',
+          name_en: secs.name_en || (m.name || ''),
+          father_bn: secs.father_bn || '',
+          mother_bn: secs.mother_bn || '',
+          father_en: showParentEn ? (secs.father_en || '') : '',
+          mother_en: showParentEn ? (secs.mother_en || '') : '',
+          dob: secs.dob || m.dob || '',
+          nid_number: !isBirth ? (secs.nid_number || m.idNo || '') : '',
+          birth_reg_number: isBirth ? (secs.birth_reg_number || m.idNo || '') : '',
+          dobCropUrl: '',
+          idCropUrl: '',
+          displayThumb: ''
+        };
+
+        profileCropStore[pIndex] = {
+          dobCropUrl: '',
+          idCropUrl: '',
+          docDataUrl: ''
+        };
+
+        profilesMeta.push({
+          index: pIndex,
+          name: profileData.name_en || profileData.name_bn || m.name || '',
+          name_bn: profileData.name_bn,
+          name_en: profileData.name_en,
+          father_bn: profileData.father_bn,
+          mother_bn: profileData.mother_bn,
+          gender: profileData.gender,
+          dob: profileData.dob
+        });
+
+        const isHiddenInitially = found.members.length >= 2 && pIndex !== targetActiveIdx;
+        container.insertAdjacentHTML('beforeend', createProfileCard(pIndex, null, profileData, isHiddenInitially));
+      });
+
+      if (srcBadge) {
+        srcBadge.textContent = `হিস্ট্রি: পরিবার #${familyNo} (${found.time})`;
+        srcBadge.classList.remove('hidden');
+      }
+
+      if (profilesMeta.length >= 1) {
+        updateProfileSummaryBarUI(profilesMeta, true);
+        if (profilesMeta.length >= 2) {
+          switchToProfile(targetActiveIdx, true);
+        }
+      } else {
+        switcherBar.classList.add('hidden');
+      }
+
+      const activeCard = document.getElementById(`profile-card-${targetActiveIdx}`);
+      if (activeCard) {
+        activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      showToast(`পরিবার #${familyNo} (${formatProfileTagPlain(targetActiveIdx)}) মূল ভিউতে লোড হয়েছে`);
+    }
+
+    function renderHistory() {
+      const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      document.getElementById('historyCount').textContent = list.length;
+      const box = document.getElementById('historyList');
+      if (!list.length) {
+        box.innerHTML = '<p class="text-slate-400 py-2">কোনো হিস্ট্রি নেই।</p>';
+        return;
+      }
+      box.innerHTML = list.map((item, batchIdx) => {
+        const members = Array.isArray(item.members) ? item.members : [];
+        const familyNo = list.length - batchIdx;
+        const memberRowsHtml = members.map((m, mIdx) => {
+          const pNo = m.index || (mIdx + 1);
+          const docTag = m.docCategory === 'BIRTH' ? 'জন্ম নিবন্ধন' : 'NID';
+          return `
+            <div onclick='loadHistoryBatchIntoMainView("${item.id}", ${mIdx})' title="ক্লিক করে মূল প্রোফাইল ভিউতে লোড করুন" class="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-700/60 hover:border-emerald-500 cursor-pointer transition group">
+              <span class="text-[11px] text-slate-700 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 truncate">
+                ${formatProfileTagHtml(pNo)} <strong>${m.name}</strong> <span class="text-[10px] text-slate-400">[${docTag}]</span>${m.idNo ? ` (${m.idNo})` : ''}
+              </span>
+              <button onclick='event.stopPropagation(); copyHistoryProfileSections("${item.id}", ${mIdx})' type="button" class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition shrink-0">
+                প্রোফাইল কপি
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 space-y-1.5 border border-slate-200/70 dark:border-slate-700/70">
+            <div onclick='loadHistoryBatchIntoMainView("${item.id}", 0)' title="ক্লিক করে এই পরিবারটি মূল ভিউতে লোড করুন" class="flex items-center justify-between gap-2 cursor-pointer">
+              <span class="font-bold text-emerald-700 dark:text-emerald-400 hover:underline">
+                পরিবার #${familyNo} • ${members.length} জন সদস্য (${item.docCount || members.length} ডকুমেন্ট)
+              </span>
+              <span class="text-[11px] text-slate-400 shrink-0">${item.time}</span>
+            </div>
+            <div class="space-y-1">${memberRowsHtml}</div>
+            <div class="flex items-center justify-end gap-1.5 pt-0.5">
+              <button onclick='loadHistoryBatchIntoMainView("${item.id}", 0)' type="button" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 text-slate-700 dark:text-slate-200 font-semibold">প্রোফাইল খুলুন</button>
+              <button onclick='copyBatchHistory("${item.id}")' type="button" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold">সব সেকশন কপি</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function copyHistoryProfileSections(historyId, memberIdx) {
+      const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      const found = list.find(x => x.id === historyId);
+      const member = found?.members?.[memberIdx];
+      if (!member) {
+        return showToast('কপি করার মতো তথ্য নেই');
+      }
+
+      const secs = member.sections || {};
+      const orderedValues = PROFILE_FIELD_KEYS.map(k => secs[k]).filter(Boolean);
+      const fallbackValues = [member.name, member.dob, member.idNo].filter(Boolean);
+      const toCopy = orderedValues.length ? orderedValues : fallbackValues;
+
+      await copySectionValuesSequentially(toCopy, formatProfileTagPlain(member.index || (memberIdx + 1)));
+    }
+
+    async function copyBatchHistory(id) {
+      const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      const found = list.find(x => x.id === id);
+      if (!found || !Array.isArray(found.members) || !found.members.length) {
+        return showToast('কপি করার মতো তথ্য নেই');
+      }
+
+      const allVals = [];
+      found.members.forEach(m => {
+        const secs = m.sections || {};
+        const orderedValues = PROFILE_FIELD_KEYS.map(k => secs[k]).filter(Boolean);
+        if (orderedValues.length) {
+          allVals.push(...orderedValues);
+        } else {
+          [m.name, m.dob, m.idNo].filter(Boolean).forEach(v => allVals.push(v));
+        }
+      });
+
+      await copySectionValuesSequentially(allVals, `${found.members.length} সদস্য`);
+    }
+
+    function toggleHistoryPanel() {
+      document.getElementById('historyPanel').classList.toggle('hidden');
+    }
+
+    function clearHistory() {
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
+      showToast('হিস্ট্রি মুছে ফেলা হয়েছে');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 2000);
+    }
+  </script>
+</body>
+</html>
